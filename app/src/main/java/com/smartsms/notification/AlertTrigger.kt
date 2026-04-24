@@ -92,7 +92,8 @@ object AlertTrigger {
             Log.d("AlertTrigger", "Direct start failed, relying on full-screen intent: ${e.message}")
         }
 
-        vibrateDevice(context)
+        // Do NOT call vibrateDevice() here — FullScreenAlertActivity.onStart() handles it
+        // Calling it here causes double-vibration race conditions
     }
 
     private fun triggerStrongNotification(
@@ -128,7 +129,12 @@ object AlertTrigger {
 
     private fun vibrateDevice(context: Context) {
         val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val attrs = android.os.VibrationAttributes.Builder()
+                .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                .build()
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 200, 500, 200, 500), 0), attrs)
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 200, 500, 200, 500), 0))
         } else {
             @Suppress("DEPRECATION")

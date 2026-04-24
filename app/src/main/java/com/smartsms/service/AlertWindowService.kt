@@ -314,6 +314,8 @@ class AlertWindowService : Service() {
         }
     }
 
+    private var vibratorRef: android.os.Vibrator? = null
+
     private fun vibrateDevice() {
         try {
             val vibratorManager = getSystemService(android.os.VibratorManager::class.java)
@@ -324,10 +326,20 @@ class AlertWindowService : Service() {
             } ?: getSystemService(android.os.Vibrator::class.java)
 
             vibrator?.let { v ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibratorRef = v
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val attrs = android.os.VibrationAttributes.Builder()
+                        .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                        .build()
                     val effect = android.os.VibrationEffect.createWaveform(
                         longArrayOf(0, 500, 200, 500, 200, 500),
-                        intArrayOf(0, 255, 0, 255, 0, 255),
+                        0
+                    )
+                    v.vibrate(effect, attrs)
+                    Log.d("AlertWindowService", "Vibration started with alarm attributes (bypass haptic setting)")
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val effect = android.os.VibrationEffect.createWaveform(
+                        longArrayOf(0, 500, 200, 500, 200, 500),
                         0
                     )
                     v.vibrate(effect)
@@ -342,12 +354,23 @@ class AlertWindowService : Service() {
             try {
                 // Fallback: use older API
                 val vibrator = getSystemService(android.os.Vibrator::class.java)
+                vibratorRef = vibrator
                 @Suppress("DEPRECATION")
                 vibrator?.vibrate(500)
                 Log.d("AlertWindowService", "Fallback vibration started")
             } catch (e2: Exception) {
                 Log.e("AlertWindowService", "Fallback vibration also failed", e2)
             }
+        }
+    }
+
+    private fun stopVibration() {
+        try {
+            vibratorRef?.cancel()
+            vibratorRef = null
+            Log.d("AlertWindowService", "Vibration cancelled")
+        } catch (e: Exception) {
+            Log.e("AlertWindowService", "Failed to stop vibration", e)
         }
     }
 
@@ -376,6 +399,7 @@ class AlertWindowService : Service() {
             Log.e("AlertWindowService", "Error stopping alarm", e)
         }
         alarmPlayer = null
+        stopVibration()
 
         try {
             val currentView = alertView

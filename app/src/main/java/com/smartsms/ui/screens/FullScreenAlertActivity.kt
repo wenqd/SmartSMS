@@ -84,6 +84,7 @@ class FullScreenAlertActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Log.d("FullScreenAlertActivity", "onStart called")
         playAlarmSound()
         vibrateDevice()
     }
@@ -109,19 +110,29 @@ class FullScreenAlertActivity : ComponentActivity() {
             }
             Log.d("FullScreenAlertActivity", "Vibrator obtained: ${vibrator.javaClass.simpleName}")
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                // repeatIndex=0 means repeat from beginning (infinite loop)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                // Android 9+: use VibrationAttributes with USAGE_ALARM to bypass haptic feedback setting
+                val attrs = android.os.VibrationAttributes.Builder()
+                    .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                    .build()
+
                 val effect = VibrationEffect.createWaveform(
                     longArrayOf(0, 500, 200, 500, 200, 500),
-                    intArrayOf(0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE),
                     0  // loop from index 0 = infinite repeat
                 )
+                vibrator.vibrate(effect, attrs)
+                Log.d("FullScreenAlertActivity", "Vibration started with alarm attributes (bypass haptic setting)")
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = VibrationEffect.createWaveform(
+                    longArrayOf(0, 500, 200, 500, 200, 500),
+                    0
+                )
                 vibrator.vibrate(effect)
-                Log.d("FullScreenAlertActivity", "Vibration started with waveform effect (looping)")
+                Log.d("FullScreenAlertActivity", "Vibration started with waveform effect")
             } else {
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(longArrayOf(0, 500, 200, 500, 200, 500), 0)
-                Log.d("FullScreenAlertActivity", "Vibration started with legacy waveform (looping)")
+                Log.d("FullScreenAlertActivity", "Vibration started with legacy waveform")
             }
         } catch (e: Exception) {
             Log.e("FullScreenAlertActivity", "Failed to vibrate", e)
