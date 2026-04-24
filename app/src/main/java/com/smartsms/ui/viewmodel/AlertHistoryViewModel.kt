@@ -31,4 +31,10 @@ class AlertHistoryViewModel(private val repository: SmartSMSRepository) : ViewMo
             repository.dismissAlert(id)
         }
     }
+
+    fun clearAllAlerts() {
+        viewModelScope.launch {
+            repository.deleteAllAlerts()
+        }
+    }
 }

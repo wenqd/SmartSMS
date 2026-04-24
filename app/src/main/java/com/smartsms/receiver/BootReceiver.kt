@@ -19,6 +19,17 @@ class BootReceiver : BroadcastReceiver() {
 
         Log.d("BootReceiver", "Boot completed, starting SMS monitoring service")
         val serviceIntent = Intent(context, SmsMonitoringService::class.java)
-        context.startForegroundService(serviceIntent)
+        try {
+            context.startForegroundService(serviceIntent)
+            Log.d("BootReceiver", "Started service via startForegroundService")
+        } catch (e: Exception) {
+            Log.e("BootReceiver", "startForegroundService failed on boot, falling back to startService", e)
+            try {
+                context.startService(serviceIntent)
+                Log.d("BootReceiver", "Fallback startService succeeded")
+            } catch (e2: Exception) {
+                Log.e("BootReceiver", "Fallback startService also failed", e2)
+            }
+        }
     }
 }

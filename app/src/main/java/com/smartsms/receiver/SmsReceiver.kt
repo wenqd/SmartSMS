@@ -66,9 +66,16 @@ class SmsReceiver : BroadcastReceiver() {
 
         try {
             context.startForegroundService(serviceIntent)
-            Log.d("SmsReceiver", "Started SmsMonitoringService")
+            Log.d("SmsReceiver", "Started SmsMonitoringService via startForegroundService")
         } catch (e: Exception) {
-            Log.e("SmsReceiver", "Failed to start service", e)
+            Log.e("SmsReceiver", "startForegroundService failed, falling back to startService", e)
+            try {
+                // Fallback: try regular startService for Android 12+ background FGS restrictions
+                context.startService(serviceIntent)
+                Log.d("SmsReceiver", "Fallback startService succeeded")
+            } catch (e2: Exception) {
+                Log.e("SmsReceiver", "Fallback startService also failed", e2)
+            }
         }
     }
 }

@@ -31,4 +31,6 @@ class SmartSMSRepository(
     suspend fun dismissAlert(id: Long) = alertHistoryDao.dismissAlert(id)
 
     suspend fun deleteOldAlerts(cutoffTime: Long) = alertHistoryDao.deleteOldAlerts(cutoffTime)
+
+    suspend fun deleteAllAlerts() = alertHistoryDao.deleteAllAlerts()
 }

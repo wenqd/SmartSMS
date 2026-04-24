@@ -1,9 +1,6 @@
 package com.smartsms.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -19,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,7 +32,6 @@ import com.smartsms.ui.viewmodel.AlertHistoryViewModel
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.abs
 
 enum class AlertFilter {
     All, Unprocessed, Dismissed
@@ -171,10 +166,7 @@ fun AlertHistoryScreen(
                                     DateHeader(text = dateLabel)
                                 }
                                 items(alerts, key = { it.id }) { alert ->
-                                    SwipeToDismissAlertItem(
-                                        alert = alert,
-                                        onDismiss = { id -> viewModel.dismissAlert(id) }
-                                    )
+                                    AlertHistoryListItem(alert = alert)
                                 }
                             }
                         }
@@ -188,15 +180,10 @@ fun AlertHistoryScreen(
         val totalCount = allAlerts.size
         ConfirmationDialog(
             title = "清空历史",
-            message = "确定要标记所有 $totalCount 条提醒为已处理吗？",
+            message = "确定要清空所有 $totalCount 条提醒记录吗？此操作不可撤销。",
             onConfirm = {
-                scope.launch {
-                    val toDismiss = allAlerts.toList()
-                    toDismiss.forEach { alert ->
-                        viewModel.dismissAlert(alert.id)
-                    }
-                    showClearConfirm = false
-                }
+                viewModel.clearAllAlerts()
+                showClearConfirm = false
             },
             onDismiss = { showClearConfirm = false }
         )
@@ -235,86 +222,10 @@ private fun DateHeader(text: String) {
 }
 
 @Composable
-private fun LazyItemScope.SwipeToDismissAlertItem(
-    alert: AlertHistory,
-    onDismiss: (Long) -> Unit
+private fun LazyItemScope.AlertHistoryListItem(
+    alert: AlertHistory
 ) {
-    val offsetX = remember { Animatable(0f) }
-    val dismissThreshold = 120f
-    val scope = rememberCoroutineScope()
-    var isDismissed by remember { mutableStateOf(false) }
-
-    if (isDismissed) return@SwipeToDismissAlertItem
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-    ) {
-        // Main content
-        Box(modifier = Modifier.weight(1f)) {
-            AlertHistoryCard(alert = alert)
-        }
-
-        // Dismiss background (shown when swiped left)
-        Box(
-            modifier = Modifier
-                .width(80.dp)
-                .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
-                .background(SuccessVivid)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onHorizontalDrag = { change, dragAmount ->
-                            if (dragAmount < 0) {
-                                val newValue = (offsetX.value + dragAmount).coerceAtLeast(-dismissThreshold - 20f)
-                                scope.launch { offsetX.snapTo(newValue) }
-                                change.consume()
-                            }
-                        },
-                        onDragEnd = {
-                            if (abs(offsetX.value) > dismissThreshold) {
-                                isDismissed = true
-                                onDismiss(alert.id)
-                                scope.launch {
-                                    offsetX.snapTo(0f)
-                                }
-                            } else {
-                                scope.launch {
-                                    offsetX.animateTo(0f, animationSpec = tween(300))
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            scope.launch {
-                                offsetX.animateTo(0f, animationSpec = tween(300))
-                            }
-                        }
-                    )
-                }
-        ) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    Icons.Default.Done,
-                    contentDescription = "标记为已处理",
-                    tint = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "已处理",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onError
-                )
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        offsetX.snapTo(0f)
-    }
+    AlertHistoryCard(alert = alert)
 }
 
 @Composable

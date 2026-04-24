@@ -23,4 +23,7 @@ interface AlertHistoryDao {
 
     @Query("DELETE FROM alert_history WHERE matchTime < :cutoffTime")
     suspend fun deleteOldAlerts(cutoffTime: Long)
+
+    @Query("DELETE FROM alert_history")
+    suspend fun deleteAllAlerts()
 }
