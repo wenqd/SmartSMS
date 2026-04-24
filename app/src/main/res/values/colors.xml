@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_vivid">#FF6C63FF</color>
+    <color name="secondary_vivid">#FFFF6584</color>
+    <color name="accent_vivid">#FFFFD93D</color>
+    <color name="success_vivid">#FF00C9A7</color>
+    <color name="background_light">#FFF8F9FE</color>
+    <color name="surface_light">#FFFFFFFF</color>
+</resources>
