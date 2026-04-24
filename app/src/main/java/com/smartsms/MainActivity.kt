@@ -24,7 +24,8 @@ class MainActivity : ComponentActivity() {
 
     private val requiredPermissions = arrayOf(
         android.Manifest.permission.READ_SMS,
-        android.Manifest.permission.RECEIVE_SMS
+        android.Manifest.permission.RECEIVE_SMS,
+        android.Manifest.permission.POST_NOTIFICATIONS
     )
 
     private val permissionLauncher = registerForActivityResult(

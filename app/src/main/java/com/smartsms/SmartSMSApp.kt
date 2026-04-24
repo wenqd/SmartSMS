@@ -2,6 +2,9 @@ package com.smartsms
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.smartsms.data.database.SmartSMSDatabase
 import com.smartsms.data.preferences.AppPreferences
 import com.smartsms.data.repository.SmartSMSRepository
@@ -28,6 +31,18 @@ class SmartSMSApp : Application() {
         AppPreferences(this)
     }
 
+    private fun hasRequiredPermissions(): Boolean {
+        val smsPermission = ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.READ_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        val notificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else { true }
+        return smsPermission && notificationPermission
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -35,7 +50,7 @@ class SmartSMSApp : Application() {
 
         applicationScope.launch {
             preferences.autoStart.collect { autoStart ->
-                if (autoStart) {
+                if (autoStart && hasRequiredPermissions()) {
                     val serviceIntent = Intent(this@SmartSMSApp, SmsMonitoringService::class.java)
                     startForegroundService(serviceIntent)
                 }
