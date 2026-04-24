@@ -331,7 +331,7 @@ class AlertWindowService : Service() {
                         0
                     )
                     v.vibrate(effect)
-                    Log.d("AlertWindowService", "Vibration started with waveform effect")
+                    Log.d("AlertWindowService", "Vibration started with waveform effect (looping)")
                 } else {
                     @Suppress("DEPRECATION")
                     v.vibrate(longArrayOf(0, 500, 200, 500, 200, 500), 0)

@@ -7,6 +7,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -97,19 +101,45 @@ class FullScreenAlertActivity : ComponentActivity() {
 
     private fun vibrateDevice() {
         try {
-            val vibrator = getSystemService(android.os.Vibrator::class.java)
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vibratorManager.defaultVibrator
+            } else {
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            Log.d("FullScreenAlertActivity", "Vibrator obtained: ${vibrator.javaClass.simpleName}")
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator?.vibrate(
-                    android.os.VibrationEffect.createWaveform(
-                        longArrayOf(0, 500, 200, 500, 200, 500), 0
-                    )
+                // repeatIndex=0 means repeat from beginning (infinite loop)
+                val effect = VibrationEffect.createWaveform(
+                    longArrayOf(0, 500, 200, 500, 200, 500),
+                    intArrayOf(0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE),
+                    0  // loop from index 0 = infinite repeat
                 )
+                vibrator.vibrate(effect)
+                Log.d("FullScreenAlertActivity", "Vibration started with waveform effect (looping)")
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(longArrayOf(0, 500, 200, 500, 200, 500), 0)
+                vibrator.vibrate(longArrayOf(0, 500, 200, 500, 200, 500), 0)
+                Log.d("FullScreenAlertActivity", "Vibration started with legacy waveform (looping)")
             }
         } catch (e: Exception) {
-            // ignore
+            Log.e("FullScreenAlertActivity", "Failed to vibrate", e)
+        }
+    }
+
+    private fun stopVibration() {
+        try {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vibratorManager.defaultVibrator
+            } else {
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator.cancel()
+            Log.d("FullScreenAlertActivity", "Vibration cancelled")
+        } catch (e: Exception) {
+            Log.e("FullScreenAlertActivity", "Failed to stop vibration", e)
         }
     }
 
@@ -123,6 +153,7 @@ class FullScreenAlertActivity : ComponentActivity() {
         } catch (e: Exception) {
             // ignore
         }
+        stopVibration()
     }
 
     private fun cancelAlertNotification() {
