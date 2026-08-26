@@ -56,5 +56,12 @@ class SmartSMSApp : Application() {
                 }
             }
         }
+
+        // 按设置的历史保留期自动清理过期记录（随设置变化即时生效）
+        applicationScope.launch {
+            preferences.historyRetentionDays.collect { retention ->
+                repository.purgeOldHistory(retention)
+            }
+        }
     }
 }

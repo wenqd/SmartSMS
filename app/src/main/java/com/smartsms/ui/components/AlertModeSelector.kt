@@ -3,73 +3,100 @@ package com.smartsms.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smartsms.domain.model.AlertMode
-import com.smartsms.ui.theme.AccentVivid
-import com.smartsms.ui.theme.PrimaryVivid
-import com.smartsms.ui.theme.SecondaryVivid
-import com.smartsms.ui.theme.SuccessVivid
+import com.smartsms.ui.theme.BorderSoft
+import com.smartsms.ui.theme.ElectricBlue
+import com.smartsms.ui.theme.ElectricBlueMist
+import com.smartsms.ui.theme.InkSecondary
+import com.smartsms.ui.theme.SurfaceGlass
 
+private fun AlertMode.emoji(): String = when (this) {
+    AlertMode.FLASH -> "⚡"
+    AlertMode.FLOATING -> "🔔"
+    AlertMode.NOTIFICATION -> "📩"
+    AlertMode.SILENT -> "🔕"
+}
+
+/** 2x2 宫格提醒模式选择器 */
 @Composable
 fun AlertModeSelector(
     selectedMode: AlertMode,
     onModeSelected: (AlertMode) -> Unit
 ) {
-    Column(
-        modifier = Modifier.selectableGroup()
-    ) {
-        AlertMode.values().forEach { mode ->
-            val isSelected = mode == selectedMode
-            val backgroundColor by animateColorAsState(
-                targetValue = if (isSelected) PrimaryVivid.copy(alpha = 0.1f) else Color.Transparent,
-                label = "background"
-            )
-
+    Column {
+        AlertMode.entries.chunked(2).forEach { rowModes ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .selectable(
-                        selected = isSelected,
-                        onClick = { onModeSelected(mode) }
-                    )
-                    .background(backgroundColor)
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) PrimaryVivid else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                        shape = MaterialTheme.shapes.medium
-                    )
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = mode.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (isSelected) PrimaryVivid else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = mode.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                rowModes.forEach { mode ->
+                    ModeCell(
+                        mode = mode,
+                        selected = mode == selectedMode,
+                        onClick = { onModeSelected(mode) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                RadioButton(
-                    selected = isSelected,
-                    onClick = { onModeSelected(mode) }
-                )
             }
-            Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+private fun ModeCell(
+    mode: AlertMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val background by animateColorAsState(
+        targetValue = if (selected) ElectricBlueMist else SurfaceGlass.copy(alpha = 0.6f),
+        label = "modeBg"
+    )
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(background)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) ElectricBlue else BorderSoft,
+                shape = RoundedCornerShape(18.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = mode.emoji(),
+            fontSize = 22.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = mode.displayName,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) ElectricBlue else MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = mode.description,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) ElectricBlue.copy(alpha = 0.8f) else InkSecondary,
+            maxLines = 2
+        )
     }
 }

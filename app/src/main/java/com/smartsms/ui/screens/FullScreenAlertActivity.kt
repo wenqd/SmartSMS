@@ -68,7 +68,8 @@ class FullScreenAlertActivity : ComponentActivity() {
         )
 
         setContent {
-            SmartSMSTheme {
+            // 深红警示背景需要白色状态栏图标
+            SmartSMSTheme(lightStatusBar = false) {
                 FullScreenAlertContent(
                     alertData = alertData,
                     isFlashMode = isFlashMode,

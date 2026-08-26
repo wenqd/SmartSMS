@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartSMS UX 重构 · 三套方案对比</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --accent:#3B82F6;          /* 电光蓝 — 全局唯一强调色 */
+  --accent-2:#38BDF8;
+  --accent-3:#93C5FD;
+  --bg:#0D1117;              /* 石墨深蓝灰底 */
+  --bg-elev:#141A23;
+  --glass:rgba(255,255,255,.055);
+  --glass-bd:rgba(255,255,255,.10);
+  --txt:#E6ECF4;
+  --txt-dim:rgba(230,236,244,.5);
+  --good:#34D399;
+  --warn:#FBBF24;
+  --danger:#F87171;
+}
+html{background:radial-gradient(1200px 600px at 20% -10%,rgba(59,130,246,.10),transparent 60%),radial-gradient(900px 500px at 90% 0%,rgba(56,189,248,.07),transparent 60%),#0a0d12;color:var(--txt);font-family:-apple-system,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:48px 28px 80px}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+
+/* ---------- Header ---------- */
+header{max-width:1200px;margin:0 auto 40px}
+header .kicker{font-family:ui-monospace,monospace;font-size:12px;letter-spacing:2px;color:var(--accent-3);text-transform:uppercase;margin-bottom:10px}
+header h1{font-size:34px;font-weight:800;letter-spacing:-1px}
+header h1 b{background:linear-gradient(90deg,#60A5FA,#38BDF8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:var(--txt-dim);margin-top:10px;font-size:14px;line-height:1.7;max-width:760px}
+header p b{color:var(--txt)}
+
+/* ---------- Plans ---------- */
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:26px;max-width:1200px;margin:0 auto}
+.plan{border:1px solid var(--glass-bd);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));padding:22px 20px 24px;position:relative;overflow:hidden}
+.plan::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--plan-c,#3B82F6)}
+.plan-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.plan-tag{font-family:ui-monospace,monospace;font-size:11px;font-weight:700;letter-spacing:1px;padding:4px 9px;border-radius:999px;background:var(--plan-c);color:#05121F}
+.plan-head h2{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.plan-head h2 small{display:block;font-size:11px;font-weight:600;color:var(--txt-dim);margin-top:2px;letter-spacing:.5px}
+.scr-tabs{display:flex;gap:6px;margin-left:auto}
+.scr-tabs button{border:1px solid var(--glass-bd);background:var(--glass);color:var(--txt-dim);font-size:12px;padding:5px 11px;border-radius:999px;cursor:pointer;font-family:inherit}
+.scr-tabs button.on{background:rgba(59,130,246,.18);border-color:rgba(59,130,246,.5);color:#93C5FD}
+
+/* ---------- Phone Frame ---------- */
+.phone{width:320px;height:664px;border-radius:40px;position:relative;overflow:hidden;margin:0 auto;background:linear-gradient(165deg,#10161f 0%,#141c27 55%,#0e131b 100%);box-shadow:0 0 0 2px rgba(255,255,255,.08),0 30px 60px rgba(0,0,0,.55),0 0 100px var(--glow,rgba(59,130,246,.14));font-size:13px}
+.phone::after{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:22px;border-radius:999px;background:rgba(0,0,0,.55);z-index:30}
+.screen{position:absolute;inset:0;padding:38px 16px 0;opacity:0;pointer-events:none;transition:opacity .25s;overflow:hidden}
+.screen.on{opacity:1;pointer-events:auto}
+
+/* shared UI atoms */
+.stbar{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--txt-dim);font-family:ui-monospace,monospace;padding:0 2px;margin-bottom:16px}
+.stbar .dots{display:flex;gap:4px}
+.stbar .dots i{width:14px;height:9px;border-radius:2px;background:#3B82F6;display:block}
+.stbar .dots i:nth-child(2){background:#93C5FD}
+.mode-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 8px currentColor}
+.hl{color:#FBBF24;font-weight:700}
+.hl-blue{color:#8FB0FF;font-weight:600}
+.bnav{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;justify-content:space-around;align-items:center;background:rgba(13,17,23,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08);z-index:20;font-size:10px}
+.bnav div{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--txt-dim)}
+.bnav div svg{width:19px;height:19px;fill:currentColor}
+.bnav div.on{color:#60A5FA}
+.bnav div.on svg{filter:drop-shadow(0 0 6px rgba(96,165,250,.6))}
+.card{background:var(--glass);border:1px solid var(--glass-bd);border-radius:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+/* ============= 方案一 屏幕 A：监控台总览 ============= */
+.status-hero{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:16px}
+.radar{width:64px;height:64px;border-radius:50%;flex:none;position:relative;background:conic-gradient(from 0deg,rgba(59,130,246,.05),rgba(59,130,246,.85),rgba(56,189,248,.4),rgba(59,130,246,.05));display:flex;align-items:center;justify-content:center}
+.radar::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#0E1620;display:flex}
+.radar .core{position:relative;z-index:2;font-size:18px}
+.hero-txt h3{font-size:18px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:7px}
+.hero-txt h3 .live{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);animation:blink 1.6s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.hero-txt p{color:var(--txt-dim);font-size:11px;margin-top:5px;line-height:1.6}
+.hero-txt .stats{margin-top:7px;font-size:11px;font-weight:600}
+.hero-txt .stats b{color:#7DD3FC}
+.sec-t{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--txt-dim);padding:14px 2px 8px;letter-spacing:.3px}
+.sec-t .more{font-size:10px;color:var(--accent-3)}
+feed{margin-bottom:12px}
+.hit{display:flex;gap:9px;padding:10px 11px;margin-bottom:7px;align-items:flex-start}
+.hit .bar{width:3px;height:auto;align-self:stretch;border-radius:3px;flex:none}
+.hit .h-line{display:flex;gap:6px;align-items:center;font-size:11px;font-weight:700;color:var(--txt)}
+.hit .h-line .t{font-size:9px;color:var(--txt-dim);font-weight:500;margin-left:auto;font-family:ui-monospace,monospace}
+.hit .h-body{font-size:11px;color:var(--txt-dim);line-height:1.55;margin-top:3px}
+.hit .h-body b{color:#9FB8E6;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ch{position:relative;padding:11px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-bd)}
+.ch .nm{font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px}
+.ch .kw{font-size:9px;color:var(--txt-dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .ft{display:flex;justify-content:space-between;align-items:center;margin-top:9px}
+.ch .hits{font-size:9px;color:var(--txt-dim);font-family:ui-monospace,monospace}
+.ch .sw{width:27px;height:16px;border-radius:999px;background:rgba(59,130,246,.55);position:relative;flex:none}
+.ch .sw::after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.ch.off{border-color:rgba(255,255,255,.06)}
+.ch.off .sw{background:rgba(255,255,255,.16)}
+.ch.off .sw::after{left:2px;right:auto}
+.ch.new{border:1.5px dashed rgba(255,255,255,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--txt-dim);background:none}
+.ch.new .plus{width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;font-size:16px}
+.fab{position:absolute;right:18px;bottom:70px;width:48px;height:48px;border-radius:18px;background:linear-gradient(135deg,#3B82F6,#38BDF8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 8px 22px rgba(59,130,246,.45);z-index:25}
+
+/* ============= 方案一 屏幕 B：频道编辑抽屉 ============= */
+.dim-bg{position:absolute;inset:0;background:rgba(5,8,12,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.drawer{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#171E29,#121821);border-top:1px solid rgba(255,255,255,.12);border-radius:24px 24px 0 0;padding:14px 18px 18px;z-index:10;box-shadow:0 -18px 50px rgba(0,0,0,.5)}
+.drawer .grip{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.18);margin:0 auto 14px}
+.drawer .dlab{font-size:10px;color:var(--txt-dim);font-weight:600;letter-spacing:.5px;margin-bottom:6px}
+.drawer .inp{background:rgba(255,255,255,.06);border:1px solid var(--glass-bd);border-radius:12px;padding:11px 13px;font-size:14px;font-weight:700;color:var(--txt);margin-bottom:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{display:flex;align-items:center;gap:5px;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.4);color:#9FC0FF;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600}
+.chip i{font-style:normal;color:var(--txt-dim);font-size:12px}
+.chip.add{background:none;border:1px dashed rgba(255,255,255,.25);color:var(--txt-dim)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.mode{border:1px solid var(--glass-bd);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:3px;color:var(--txt-dim)}
+.mode .tit{font-size:12px;font-weight:700;color:var(--txt)}
+.mode .desc{font-size:9px;line-height:1.4}
+.mode.on{border-color:rgba(59,130,246,.65);background:rgba(59,130,246,.14);box-shadow:0 0 0 1px rgba(59,130,246,.4)}
+.mode.on .tit{color:#93C5FD}
+.drawer .row-sw{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--txt-dim);margin-bottom:16px}
+.drawer .row-sw .sw{width:30px;height:18px;border-radius:999px;background:rgba(255,255,255,.16);position:relative}
+.drawer .row-sw .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.drawer .btns{display:flex;gap:10px}
+.drawer .btn{flex:1;text-align:center;border-radius:13px;padding:12px;font-size:13px;font-weight:700}
+.drawer .btn.del{background:rgba(248,113,113,.1);color:var(--danger)}
+.drawer .btn.save{background:linear-gradient(135deg,#3B82F6,#38BDF8);color:#fff;box-shadow:0 8px 20px rgba(59,130,246,.35)}
+
+/* ============= 方案二 屏幕 A：实时流 ============= */
+.radar-rail{display:flex;align-items:center;gap:11px;padding:11px 14px;margin-bottom:8px}
+.radar-rail .ring{width:46px;height:46px;border-radius:50%;flex:none;border:2px solid rgba(52,211,153,.55);display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 0 5px rgba(52,211,153,.10),0 0 18px rgba(52,211,153,.25);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.radar-rail .rt h4{font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px}
+.radar-rail .rt p{font-size:10px;color:var(--txt-dim);margin-top:3px}
+.stream{position:absolute;left:16px;right:16px;top:102px;bottom:56px;overflow:hidden}
+.tl{display:flex;gap:9px}
+.tl .axis{width:2px;border-radius:2px;background:linear-gradient(180deg,rgba(59,130,246,.55),rgba(255,255,255,.08) 70%,transparent);position:relative;margin-left:7px}
+.tl .axis i{position:absolute;left:50%;transform:translateX(-50%);width:9px;height:9px;border-radius:50%;border:2px solid #0d1117;background:var(--good);top:16px}
+.tl .axis i.g{background:#FBBF24}
+.tl .axis i.b{background:#3B82F6}
+.tl .axis i.w{background:#9CA3AF}
+.tl .body{flex:1;padding-bottom:10px}
+.ev-head{font-family:ui-monospace,monospace;font-size:10px;color:var(--txt-dim);font-weight:700;padding:3px 0 6px}
+.flow{display:flex;align-items:center;gap:6px;padding:10px 11px;margin-bottom:8px}
+.flow .tag{font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;flex:none}
+.flow .tag.flash{background:rgba(251,191,36,.16);color:#FBBF24}
+.flow .tag.note{background:rgba(59,130,246,.18);color:#7DB3FF}
+.flow .tag.silent{background:rgba(156,163,175,.16);color:#9CA3AF}
+.flow .duh{font-size:11px;line-height:1.55;color:var(--txt-dim)}
+.flow .duh b{color:#E6ECF4;font-weight:600}
+.flow .sender{font-size:9px;color:var(--txt-dim);font-family:ui-monospace,monospace;margin-top:4px}
+.sep{display:flex;align-items:center;gap:10px;font-size:10px;color:var(--txt-dim);font-weight:700;padding:12px 2px 8px}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
+.load-more{font-size:9px;color:var(--txt-dim);text-align:center;padding:10px 0;letter-spacing:1px;font-family:ui-monospace,monospace}
+
+/* ============= 方案二 屏幕 B：频道管理 ============= */
+.page-h{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px}
+.page-h h3{font-size:17px;font-weight:800}
+.page-h p{font-size:10px;color:var(--txt-dim);margin-top:3px}
+.ch-row{display:flex;align-items:center;gap:11px;padding:12px 13px;margin-bottom:8px}
+.ch-row .mic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.ch-row .c-txt{flex:1;min-width:0}
+.ch-row .c-txt h5{font-size:12px;font-weight:700}
+.ch-row .c-txt p{font-size:9px;color:var(--txt-dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-row .cnt{font-family:ui-monospace,monospace;font-size:10px;color:var(--txt-dim)}
+.ch-row .sw{width:30px;height:18px;border-radius:999px;position:relative;flex:none;background:rgba(59,130,246,.55)}
+.ch-row .sw::after{content:"";position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.ch-row .sw.off{background:rgba(255,255,255,.16)}
+.ch-row .sw.off::after{left:2px;right:auto}
+.sort-hint{font-size:9px;color:var(--txt-dim);text-align:center;padding:12px 0 4px;font-family:ui-monospace,monospace;letter-spacing:1px}
+
+/* ============= 方案三 屏幕 A：输入即监控 ============= */
+.big-q h3{font-size:19px;font-weight:800;letter-spacing:-.4px}
+.big-q p{font-size:10px;color:var(--txt-dim);margin-top:4px}
+.search{display:flex;align-items:center;gap:10px;background:var(--glass);border:1.5px solid rgba(59,130,246,.55);border-radius:16px;padding:13px 14px;margin:16px 0 10px;box-shadow:0 0 0 4px rgba(59,130,246,.08),0 0 24px rgba(59,130,246,.12)}
+.search .ic{font-size:15px;opacity:.85}
+.search .inp{flex:1;font-size:14px;font-weight:600;color:var(--txt);display:flex;min-width:0}
+.search .inp .cur{width:2px;height:16px;background:#7DD3FC;animation:blink 1s steps(1) infinite;align-self:center}
+.search .tag-x{font-size:11px;background:rgba(59,130,246,.18);border:1px solid rgba(59,130,246,.4);color:#9FC0FF;padding:2px 8px;border-radius:8px;font-weight:600}
+.go-btn{margin:0 0 16px;text-align:center;border-radius:14px;padding:13px;font-size:13px;font-weight:800;background:linear-gradient(135deg,#3B82F6,#38BDF8);color:#fff;box-shadow:0 8px 22px rgba(59,130,246,.4)}
+.caps-sec .sec-t{font-size:11px}
+.caps{display:flex;flex-wrap:wrap;gap:7px}
+.cap{display:flex;align-items:center;gap:5px;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:600;border:1px solid var(--glass-bd);background:var(--glass)}
+.cap b{font-weight:800}
+.cap .m{width:6px;height:6px;border-radius:50%}
+.cap .x{color:var(--txt-dim);font-size:11px}
+.cap.add{border:1px dashed rgba(255,255,255,.25);color:var(--txt-dim);background:none}
+.cap.flash .m{background:#FBBF24;box-shadow:0 0 8px #FBBF24}
+.cap.note .m{background:#3B82F6;box-shadow:0 0 8px #3B82F6}
+.cap.silent .m{background:#9CA3AF}
+.recent-2{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.r2{display:flex;gap:8px;align-items:center;padding:10px 11px}
+.r2 .d{font-family:ui-monospace,monospace;font-size:9px;color:var(--txt-dim);flex:none}
+.r2 .tx{font-size:10.5px;color:var(--txt-dim);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r2 .tx b{color:#E6ECF4}
+
+/* ============= 方案三 屏幕 B：关键词操作面板 ============= */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#171E29,#121821);border-radius:22px 22px 0 0;padding:16px 18px 18px;z-index:10}
+.sheet .grip{width:40px;height:4px;background:rgba(255,255,255,.18);border-radius:99px;margin:0 auto 14px}
+.sheet .kw-big{font-size:17px;font-weight:800;text-align:center;margin-bottom:4px}
+.sheet .kw-sub{font-size:10px;color:var(--txt-dim);text-align:center;margin-bottom:14px}
+.sheet .mode-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:16px}
+.sheet .md{border:1px solid var(--glass-bd);border-radius:11px;padding:10px 4px;text-align:center;font-size:9px;color:var(--txt-dim)}
+.sheet .md .ic{font-size:15px;margin-bottom:4px}
+.sheet .md b{display:block;font-size:10px;color:var(--txt);margin-top:2px}
+.sheet .md.on{border-color:rgba(59,130,246,.65);background:rgba(59,130,246,.14);color:#93C5FD}
+.sheet .acts{display:flex;gap:8px}
+.sheet .ac{flex:1;text-align:center;border-radius:12px;padding:11px;font-size:11px;font-weight:700}
+.sheet .ac.pause{background:rgba(251,191,36,.1);color:#FBBF24}
+.sheet .ac.del{background:rgba(248,113,113,.1);color:var(--danger)}
+.sheet .ac.ok{background:linear-gradient(135deg,#3B82F6,#38BDF8);color:#fff}
+
+/* ---------- 创新点 ---------- */
+.plan-foot{margin-top:16px;border-top:1px solid rgba(255,255,255,.07);padding-top:12px}
+.plan-foot .pf-t{font-size:11px;font-weight:800;color:var(--txt-dim);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.point{display:flex;gap:8px;font-size:11.5px;line-height:1.6;color:var(--txt-dim);margin-bottom:6px}
+.point b{color:var(--txt);font-weight:700}
+.point .no{width:17px;height:17px;flex:none;border-radius:50%;background:var(--plan-c);color:#04101d;font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px}
+
+/* ---------- 对比表 ---------- */
+.compare{max-width:1200px;margin:44px auto 0;border:1px solid var(--glass-bd);border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));padding:24px 26px}
+.compare h3{font-size:16px;font-weight:800;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+th{color:var(--txt-dim);font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;font-weight:700}
+td b{color:var(--txt)}
+tr:last-child td{border-bottom:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">SmartSMS · UX Redesign</div>
+  <h1>三套 <b>UX 架构</b>，同一个内核</h1>
+  <p>现有功能一个不少（规则管理、SMS 监控、4 种强提醒、历史、设置、权限引导），改变的是<b>使用者每次打开 App 的思维路径</b>。以下三套方案交互逻辑完全不同 —— 这也意味着完全不同的 Compose 页面结构。切换每台手机下方的按钮查看它的第二屏。</p>
+</header>
+
+<div class="plans">
+
+  <!-- ================= 方案一：监控台 ================= -->
+  <section class="plan" style="--plan-c:#3B82F6">
+    <div class="plan-head">
+      <span class="plan-tag">方案一</span>
+      <h2>监控台 <small>COMMAND CENTER</small></h2>
+      <div class="scr-tabs">
+        <button data-p="p1" data-s="a" class="on">总览</button>
+        <button data-p="p1" data-s="b">编辑</button>
+      </div>
+    </div>
+    <div class="phone" style="--glow:rgba(59,130,246,.16)">
+      <!-- A 总览 -->
+      <div class="screen on" id="p1a">
+        <div class="stbar"><span class="mono">09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="status-hero card">
+          <div class="radar"><span class="core">📡</span></div>
+          <div class="hero-txt">
+            <h3>监控中 <span class="live"></span></h3>
+            <p>已守护 2 天 14 小时 · 3 个频道在线</p>
+            <div class="stats">今日命中 <b>03</b> · 累计 <b>37</b></div>
+          </div>
+        </div>
+        <div class="sec-t"><span>最近命中</span><span class="more">刚刚更新 ↻</span></div>
+        <feed>
+          <div class="hit card"><div class="bar" style="background:linear-gradient(180deg,#FBBF24,#F59E0B)"></div>
+            <div style="min-width:0"><div class="h-line">⚡ 地震预警 <span class="mode-dot" style="color:#FBBF24"></span><span class="t">14:32</span></div>
+            <div class="h-body"><b>四川雅安发生5.2级地震</b>，震中位于北纬30.2°…【地震台网】</div></div>
+          </div>
+          <div class="hit card"><div class="bar" style="background:linear-gradient(180deg,#3B82F6,#38BDF8)"></div>
+            <div style="min-width:0"><div class="h-line">🔔 转账提醒 <span class="mode-dot" style="color:#3B82F6"></span><span class="t">14:31</span></div>
+            <div class="h-body">尾号<b>8888</b> 账户收入 <b>¥500.00</b>，余额 ¥2,340.10</div></div>
+          </div>
+          <div class="hit card"><div class="bar" style="background:linear-gradient(180deg,#9CA3AF,#6B7280)"></div>
+            <div style="min-width:0"><div class="h-line">🤐 营销拦截 <span class="mode-dot" style="color:#9CA3AF"></span><span class="t">14:28</span></div>
+            <div class="h-body">已<b>静默</b>吞掉 1 条「88VIP 限时5折」</div></div>
+          </div>
+        </feed>
+        <div class="sec-t"><span>监控频道</span><span class="more">点按编辑</span></div>
+        <div class="grid2">
+          <div class="ch"><div class="nm"><span class="mode-dot" style="color:#FBBF24"></span>地震预警</div><div class="kw">#地震 · #震级 · #预警</div>
+            <div class="ft"><span class="hits">命中 12</span><span class="sw"></span></div></div>
+          <div class="ch"><div class="nm"><span class="mode-dot" style="color:#3B82F6"></span>转账提醒</div><div class="kw">#转账 · #收入 · #余额</div>
+            <div class="ft"><span class="hits">命中 05</span><span class="sw"></span></div></div>
+          <div class="ch"><div class="nm"><span class="mode-dot" style="color:#9CA3AF"></span>广告拦截</div><div class="kw">#营销 · #优惠 · #领券</div>
+            <div class="ft"><span class="hits">命中 08</span><span class="sw"></span></div></div>
+          <div class="ch new"><span class="plus">+</span>新建频道</div>
+        </div>
+        <div class="fab">+</div>
+        <div class="bnav">
+          <div class="on"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 2.06A8 8 0 0 1 20 12h-7V4.06z"/></svg>监控</div>
+          <div><svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h1V10l-2-2zm-8 9H9a3 3 0 0 0-3 3h4a3 3 0 0 0 1-3zm3 2a1 1 0 1 1 0-2 3 3 0 0 0-3-2h-4a3 3 0 0 0-3-2h8v1h3z"/></svg>记录</div>
+          <div><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>设置</div>
+        </div>
+      </div>
+      <!-- B 编辑抽屉 -->
+      <div class="screen" id="p1b">
+        <div class="dim-bg"></div>
+        <div class="drawer">
+          <div class="grip"></div>
+          <div class="dlab">频道名称</div>
+          <div class="inp">地震预警</div>
+          <div class="dlab">监控关键词</div>
+          <div class="chips">
+            <span class="chip">#地震 <i>×</i></span>
+            <span class="chip">#震级 <i>×</i></span>
+            <span class="chip">#预警 <i>×</i></span>
+            <span class="chip add">+ 添加</span>
+          </div>
+          <div class="dlab">提醒模式</div>
+          <div class="modes">
+            <div class="mode on"><span class="tit">⚡ 闪屏</span><span class="desc">全屏闪烁 · 最强</span></div>
+            <div class="mode"><span class="tit">🪟 悬浮窗</span><span class="desc">顶部全屏 · 需手动关</span></div>
+            <div class="mode"><span class="tit">🔔 强化通知</span><span class="desc">持续响铃 + 震动</span></div>
+            <div class="mode"><span class="tit">🤐 静默</span><span class="desc">仅记录不打扰</span></div>
+          </div>
+          <div class="row-sw"><span>命中后自动标记已处理</span><span class="sw"></span></div>
+          <div class="btns"><div class="btn del">删除频道</div><div class="btn save">保存频道</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="plan-foot">
+      <div class="pf-t">突破点</div>
+      <div class="point"><span class="no">1</span><span><b>首页从「规则列表」变成「监控仪表盘」</b> —— 打开就看到服务状态、实时命中流和频道总览，监控是主角而非待办清单。</span></div>
+      <div class="point"><span class="no">2</span><span><b>全屏编辑页变成底部抽屉</b> —— 在主屏上下文内完成编辑，不用跳转、不用返回。</span></div>
+      <div class="point"><span class="no">3</span><span><b>规则升级为「频道」</b>：卡片即开关，打开 App 随手一按即可停/启。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 方案二：雷达站 ================= -->
+  <section class="plan" style="--plan-c:#34D399">
+    <div class="plan-head">
+      <span class="plan-tag">方案二</span>
+      <h2>雷达站 <small>RADAR STREAM</small></h2>
+      <div class="scr-tabs">
+        <button data-p="p2" data-s="a" class="on">实时</button>
+        <button data-p="p2" data-s="b">频道</button>
+      </div>
+    </div>
+    <div class="phone" style="--glow:rgba(52,211,153,.14)">
+      <!-- A 实时流 -->
+      <div class="screen on" id="p2a">
+        <div class="stbar"><span class="mono">09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="radar-rail card">
+          <div class="ring">☢</div>
+          <div class="rt"><h4>雷达运转 <span class="mode-dot" style="color:#34D399"></span></h4><p>实时扫描中 · 更新于 8 秒前 · 3 频道</p></div>
+        </div>
+        <div class="sec-t"><span>信号流</span><span class="more">下拉刷新</span></div>
+        <div class="stream card" style="background:none;border:none">
+          <div class="tl">
+            <div class="axis"><i></i><i class="b" style="top:118px"></i><i class="w" style="top:232px"></i><i class="b" style="top:340px"></i></div>
+            <div class="body">
+              <div class="ev-head">14:32 · 命中</div>
+              <div class="flow card"><div style="min-width:0"><div style="display:flex;gap:5px;align-items:center;"><span class="tag flash">FLASH</span><span style="font-size:11px;font-weight:700">地震预警 · 闪屏模式</span></div>
+                <div class="duh"><b>【地震台网】四川雅安发生5.2级地震</b>，震中北纬30.2°，请<a class="hl">地震</a>区域居民注意余<a class="hl">震</a></div>
+                <div class="sender">138****1234</div></div></div>
+              <div class="flow card" style="margin-top:0"><div style="min-width:0"><div style="display:flex;gap:5px;align-items:center;"><span class="tag note">NOTIFY</span><span style="font-size:11px;font-weight:700">转账提醒</span></div>
+                <div class="duh">尾号 8888 账户<a class="hl-blue">收入 ¥500.00</a>，可用于实时提醒</div></div></div>
+              <div class="flow card" style="margin-top:0"><div style="min-width:0"><div style="display:flex;gap:5px;align-items:center;"><span class="tag silent">SILENT</span><span style="font-size:11px;font-weight:700">营销拦截</span></div>
+                <div class="duh">已静默吞掉「88VIP 限时5折」</div></div></div>
+              <div class="sep">昨天</div>
+              <div class="ev-head">— · 命中</div>
+              <div class="flow card"><div style="min-width:0"><div style="display:flex;gap:5px;align-items:center;"><span class="tag note">NOTIFY</span><span style="font-size:11px;font-weight:700">账单提醒</span></div>
+                <div class="duh">本月电费已出账 ¥86.40，账单详见…</div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="load-more">↑ 继续上拉加载更早信号</div>
+        <div class="bnav">
+          <div class="on"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 14v-6h2v6h-2zm2-8H9l6-6 3 3-5.5 1.5a1 1 0 0 0-.5.5z" transform="translate(1 -1)"/></svg>实时</div>
+          <div><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-4-4h3V9h2v4h3l-4 4z"/></svg>频道</div>
+          <div><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>设置</div>
+        </div>
+      </div>
+      <!-- B 频道管理 -->
+      <div class="screen" id="p2b">
+        <div class="stbar"><span class="mono">09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="page-h"><div><h3>监控频道</h3><p>点按编辑 · 长按拖动排序</p></div></div>
+        <div class="ch-row card"><div class="mic" style="background:rgba(251,191,36,.16)">⚡</div>
+          <div class="c-txt"><h5>地震预警</h5><p>#地震 #震级 #预警 · 最近命中 14:32</p></div>
+          <span class="cnt">12</span><span class="sw"></span></div>
+        <div class="ch-row card"><div class="mic" style="background:rgba(59,130,246,.16)">🔔</div>
+          <div class="c-txt"><h5>转账提醒</h5><p>#转账 #收入 #余额 · 最近命中 昨天</p></div>
+          <span class="cnt">05</span><span class="sw"></span></div>
+        <div class="ch-row card"><div class="mic" style="background:rgba(156,163,175,.16)">🤐</div>
+          <div class="c-txt"><h5>广告拦截</h5><p>#营销 #优惠 #领券 · 全天静默</p></div>
+          <span class="cnt">08</span><span class="sw off"></span></div>
+        <div class="sort-hint">≡ 拖动调整监控优先级</div>
+        <div class="fab" style="bottom:56px">＋</div>
+        <div class="bnav">
+          <div><svg viewBox="0 0 24 24"><path d="M12 2 3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 14v-6h2v6h-2zm2-8H9l6-6 3 3-5.5 1.5a1 1 0 0 0-.5.5z" transform="translate(1 -1)"/></svg>实时</div>
+          <div class="on"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-4-4h3V9h2v4h3l-4 4z"/></svg>频道</div>
+          <div><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>设置</div>
+        </div>
+      </div>
+    </div>
+    <div class="plan-foot">
+      <div class="pf-t">突破点</div>
+      <div class="point"><span class="no">1</span><span><b>历史不再是独立页面，而是流的延续</b> —— 实时命中和历史记录是同一根时间线的上下两端，上拉即回放，符合「监控台」直觉。</span></div>
+      <div class="point"><span class="no">2</span><span><b>雷达指示器常驻</b>，服务状态从顶部一眼可见；触发时脉冲动画替代普通列表。</span></div>
+      <div class="point"><span class="no">3</span><span><b>所有的命中都先给你看，再问要不要处理</b> —— 未处理/已处理变成流上的一次滑动，而不是后台筛选。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 方案三：索引器 ================= -->
+  <section class="plan" style="--plan-c:#FBBF24">
+    <div class="plan-head">
+      <span class="plan-tag">方案三</span>
+      <h2>索引器 <small>KEYWORD COMMAND</small></h2>
+      <div class="scr-tabs">
+        <button data-p="p3" data-s="a" class="on">盯</button>
+        <button data-p="p3" data-s="b">菜单</button>
+      </div>
+    </div>
+    <div class="phone" style="--glow:rgba(251,191,36,.12)">
+      <!-- A 输入即监控 -->
+      <div class="screen on" id="p3a">
+        <div class="stbar"><span class="mono">09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="big-q"><h3>盯住什么？</h3><p>输入关键词，回车立即开始监控</p></div>
+        <div class="search"><span class="ic">🔍</span><span class="inp">地震 成都 <span class="tag-x">预警</span><span class="cur"></span></span></div>
+        <div class="go-btn">⏎ 开始监控「地震 成都 预警」</div>
+        <div class="caps-sec"><div class="sec-t"><span>已监控 · 3</span><span class="more">点关键词改模式</span></div></div>
+        <div class="caps">
+          <span class="cap flash">⚡ <b>地震</b> 成都 预警 <span class="m"></span><span class="x">×</span></span>
+          <span class="cap note">🔔 <b>转账</b> ×</span>
+          <span class="cap silent">🤐 <b>广告</b> ×</span>
+          <span class="cap x add">＋</span>
+        </div>
+        <div class="sec-t"><span>最近命中</span><span class="more">全部 37 条</span></div>
+        <div class="recent-2">
+          <div class="r2 card"><span class="d">14:32</span><span class="tx"><b>四川雅安发生5.2级地震</b>· 地震预警通道已拉起</span><span class="mode-dot" style="color:#FBBF24"></span></div>
+          <div class="r2 card"><span class="d">14:31</span><span class="tx"><b>尾号8888 收入 ¥500</b> · 转账命中</span><span class="mode-dot" style="color:#3B82F6"></span></div>
+        </div>
+        <div class="bnav">
+          <div class="on"><svg viewBox="0 0 24 24"><path d="M9.5 3a6.5 6.5 0 0 0 0 13 6.49 6.49 0 0 0 4.28-1.59L17 17.6 18.6 16l-3.19-3.22A6.5 6.5 0 0 0 9.5 3zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>盯</div>
+          <div><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>记录</div>
+          <div><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a6.9 6.9 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84a.49.49 0 0 0-.48.41l-.36 2.54-.19.07a7 7 0 0 0-1.43.87l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96a6.9 6.9 0 0 0 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.23 0 .43-.17.48-.41l.36-2.54.19-.07a7 7 0 0 0 1.43-.87l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.08-.47-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.61 3.61 0 0 1 12 15.6z"/></svg>设置</div>
+        </div>
+      </div>
+      <!-- B 关键词菜单 -->
+      <div class="screen" id="p3b">
+        <div class="dim-bg"></div>
+        <div class="sheet">
+          <div class="grip"></div>
+          <div class="kw-big">「地震」</div>
+          <div class="kw-sub">通道 · 处于闪屏模式 · 今日命中 2 次</div>
+          <div class="mode-row">
+            <div class="md on"><div class="ic">⚡</div>闪屏<b>全屏</b></div>
+            <div class="md"><div class="ic">🪟</div>悬浮<b>置顶</b></div>
+            <div class="md"><div class="ic">🔔</div>通知<b>响铃</b></div>
+            <div class="md"><div class="ic">🤐</div>静默<b>记录</b></div>
+          </div>
+          <div class="acts"><div class="ac pause">⏸ 暂停</div><div class="ac del">🗑 删除</div><div class="ac ok">完成</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="plan-foot">
+      <div class="pf-t">突破点</div>
+      <div class="point"><span class="no">1</span><span><b>把「配置」压缩到一次输入</b> —— 大多数人想盯住某个词，回车就开始，不再经过三步表单。</span></div>
+      <div class="point"><span class="no">2</span><span><b>条数 > 分组</b>：规则收缩成一行胶囊，屏幕上能同时看见所有监控对象。</span></div>
+      <div class="point"><span class="no">3</span><span><b>点击胶囊直达模式面板</b> —— 模式调整是 1 个手势，而非三级导航。</span></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- 对比表 -->
+<div class="compare">
+  <h3>直观对比</h3>
+  <table>
+    <tr><th>维度</th><th>方案一 · 监控台</th><th>方案二 · 雷达站</th><th>方案三 · 索引器</th></tr>
+    <tr><td style="color:var(--txt-dim)">打开 App 第一眼</td><td><b>仪表盘</b>：状态 + 命中流 + 频道总览</td><td><b>信号流</b>：一整根时间线</td><td><b>输入框</b>：我盯什么？</td></tr>
+    <tr><td style="color:var(--txt-dim)">创建规则</td><td>FAB → 底部抽屉</td><td>频道页 → 底部抽屉</td><td><b>输入回车，零跳转</b></td></tr>
+    <tr><td style="color:var(--txt-dim)">历史与实时</td><td>分开两个 tab</td><td><b>同一条时间线</b>，上拉回放</td><td>记录 tab（较传统）</td></tr>
+    <tr><td style="color:var(--txt-dim)">改提醒模式</td><td>进抽屉 4 选 1</td><td>进抽屉 4 选 1</td><td><b>点击胶囊 1 步到位</b></td></tr>
+    <tr><td style="color:var(--txt-dim)">监控状态的感知</td><td>状态大卡 + 雷达环</td><td>雷达条常驻顶部</td><td>胶囊组即状态</td></tr>
+    <tr><td style="color:var(--txt-dim)">适合的用法</td><td>低频偶尔看：开 App 确认「还在跑」</td><td>中频常看：想知道「今天发生了什么」</td><td>高频添加：频繁要盯新的词</td></tr>
+  </table>
+</div>
+
+<script>
+  document.querySelectorAll('.scr-tabs').forEach(grp=>{
+    grp.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click',()=>{
+        grp.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on');
+        const p=b.dataset.p;
+        document.querySelectorAll('.phone .screen').forEach(s=>s.classList.remove('on'));
+        document.getElementById(p+b.dataset.s).classList.add('on');
+      });
+    });
+  });
+</script>
+</body>
+</html>

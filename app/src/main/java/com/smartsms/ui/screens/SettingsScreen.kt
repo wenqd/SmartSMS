@@ -10,11 +10,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -24,9 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -40,91 +36,75 @@ import com.smartsms.domain.model.AlertMode
 import com.smartsms.notification.AlertTrigger
 import com.smartsms.ui.components.AlertModeSelector
 import com.smartsms.ui.components.ConfirmationDialog
-import com.smartsms.ui.theme.*
+import com.smartsms.ui.components.GlassCard
+import com.smartsms.ui.theme.BackgroundMist
+import com.smartsms.ui.theme.ElectricBlue
+import com.smartsms.ui.theme.InkPrimary
+import com.smartsms.ui.theme.InkSecondary
+import com.smartsms.ui.theme.StatusSuccess
+import com.smartsms.ui.theme.StatusWarning
 import com.smartsms.ui.viewmodel.SettingsViewModel
 import com.smartsms.util.PermissionHelper
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** 设置页：默认提醒模式 / 系统设置 / 数据管理 / 关于 */
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit,
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModelFactory(
-            (LocalContext.current.applicationContext as SmartSMSApp).preferences
+            (LocalContext.current.applicationContext as SmartSMSApp).preferences,
+            (LocalContext.current.applicationContext as SmartSMSApp).repository
         )
     )
 ) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
-    val defaultAlertMode by viewModel.defaultAlertMode.collectAsState(initial = AlertMode.FLASH)
-    val autoStart by viewModel.autoStart.collectAsState(initial = true)
-    val historyRetentionDays by viewModel.historyRetentionDays.collectAsState(initial = "30")
+    val defaultAlertMode by viewModel.defaultAlertMode.collectAsState()
+    val autoStart by viewModel.autoStart.collectAsState()
+    val historyRetentionDays by viewModel.historyRetentionDays.collectAsState()
     val ignoringBattery = remember { mutableStateOf(PermissionHelper.isIgnoringBatteryOptimizations(context)) }
 
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showTestAlertFeedback by remember { mutableStateOf(false) }
-    var isTestingAlert by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(PrimaryVivid, TealVivid)
-                        )
-                    )
-                    .shadow(elevation = 4.dp, shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                        .padding(top = 12.dp, bottom = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
-                            tint = Color.White
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            "设置",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            "自定义提醒方式和数据管理",
-                            color = Color.White.copy(alpha = 0.75f),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-        },
-        containerColor = Color(0xFFF5F7FA)
-    ) { paddingValues ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BackgroundMist)
+    ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Section: Reminder Settings
-            item {
+            // —— 顶部标题 ——
+            item(key = "header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 16.dp, bottom = 4.dp)
+                ) {
+                    Text(
+                        text = "设置",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = InkPrimary,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "默认提醒方式与数据管理",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkSecondary
+                    )
+                }
+            }
+
+            // —— 提醒设置 ——
+            item(key = "alert_mode") {
                 SettingsSectionCard(
-                    title = "提醒设置",
+                    title = "默认提醒模式",
                     icon = Icons.Default.Notifications,
-                    iconTint = PrimaryVivid
+                    iconTint = ElectricBlue,
+                    subtitle = "新频道将默认使用该提醒方式"
                 ) {
                     AlertModeSelector(
                         selectedMode = defaultAlertMode,
@@ -133,201 +113,62 @@ fun SettingsScreen(
                 }
             }
 
-            // Section: System Settings
-            item {
+            // —— 系统设置 ——
+            item(key = "system") {
                 SettingsSectionCard(
                     title = "系统设置",
                     icon = Icons.Default.Settings,
-                    iconTint = TealVivid
+                    iconTint = ElectricBlue
                 ) {
-                    // Battery optimization warning card
                     if (!ignoringBattery.value) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color(0xFFFFF3E0)
-                            )
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(Color(0xFFFF9800).copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Warning,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = Color(0xFFFF9800)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        "后台运行受限",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE65100)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    "系统可能会在后台杀死监控服务。请将 SmartSMS 加入电池优化白名单，确保短信监控不遗漏。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFE65100).copy(alpha = 0.8f)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            PermissionHelper.requestIgnoreBatteryOptimizations(context)
-                                            ignoringBattery.value = true
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = Color(0xFFE65100)
-                                        )
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Settings,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("一键设置", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-                                    }
-                                    OutlinedButton(
-                                        onClick = {
-                                            PermissionHelper.openBatterySettings(context)
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = Color(0xFFE65100)
-                                        )
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Settings,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("手动设置", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-                                    }
-                                }
+                        BatteryWarningCard(
+                            onQuickFix = {
+                                PermissionHelper.requestIgnoreBatteryOptimizations(context)
+                                ignoringBattery.value = true
+                            },
+                            onManual = {
+                                PermissionHelper.openBatterySettings(context)
                             }
-                        }
+                        )
                         Spacer(modifier = Modifier.height(14.dp))
                     }
 
-                    // Auto-start switch
                     SettingSwitchRow(
                         icon = Icons.Default.PlayArrow,
-                        iconTint = SuccessVivid,
+                        iconTint = StatusSuccess,
                         title = "开机自启",
-                        subtitle = "设备启动后自动监控短信",
+                        subtitle = "设备启动后自动开始监控",
                         checked = autoStart,
                         onCheckedChange = { viewModel.setAutoStart(it) }
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Battery optimization status
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (ignoringBattery.value) SuccessVivid.copy(alpha = 0.12f)
-                                    else Color(0xFFFF9800).copy(alpha = 0.12f)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (ignoringBattery.value) Icons.Default.CheckCircle else Icons.Default.Warning,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = if (ignoringBattery.value) SuccessVivid else Color(0xFFFF9800)
-                            )
+                    SettingsInfoRow(
+                        icon = if (ignoringBattery.value) Icons.Default.CheckCircle else Icons.Default.Warning,
+                        iconTint = if (ignoringBattery.value) StatusSuccess else StatusWarning,
+                        title = "电池优化",
+                        subtitle = if (ignoringBattery.value) "已豁免，后台持续运行" else "未设置，可能被系统杀死",
+                        actionText = "设置",
+                        onAction = {
+                            PermissionHelper.openBatterySettings(context)
+                            ignoringBattery.value = PermissionHelper.isIgnoringBatteryOptimizations(context)
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "电池优化",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFF1A1A2E)
-                            )
-                            Text(
-                                if (ignoringBattery.value) "已豁免，后台持续运行"
-                                else "未设置，可能被系统杀死",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (ignoringBattery.value)
-                                    SuccessVivid.copy(alpha = 0.7f)
-                                else
-                                    Color(0xFFFF9800).copy(alpha = 0.7f)
-                            )
-                        }
-                        TextButton(
-                            onClick = {
-                                PermissionHelper.openBatterySettings(context)
-                                ignoringBattery.value = PermissionHelper.isIgnoringBatteryOptimizations(context)
-                            }
-                        ) {
-                            Text("设置", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-                        }
-                    }
+                    )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // History retention
+                    // 历史保留
                     Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(AccentVivid.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Lock,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = AccentVivid
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    "历史保留",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF1A1A2E)
-                                )
-                                Text(
-                                    "提醒记录保留时长",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF1A1A2E).copy(alpha = 0.5f)
-                                )
-                            }
-                        }
-
+                        SettingsInfoRow(
+                            icon = Icons.Default.Lock,
+                            iconTint = ElectricBlue,
+                            title = "历史保留",
+                            subtitle = "提醒记录自动清理的保留时长",
+                            actionText = null,
+                            onAction = null
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
-
                         HistoryRetentionChips(
                             selectedDays = historyRetentionDays,
                             onDaysSelected = { viewModel.setHistoryRetentionDays(it) }
@@ -336,37 +177,32 @@ fun SettingsScreen(
                 }
             }
 
-            // Section: Data Management
-            item {
+            // —— 数据管理 ——
+            item(key = "data") {
                 SettingsSectionCard(
                     title = "数据管理",
                     icon = Icons.Default.Delete,
-                    iconTint = SecondaryVivid
+                    iconTint = ElectricBlue
                 ) {
-                    // Test alert button
                     Button(
                         onClick = {
-                            isTestingAlert = true
-                            val testKeywords = listOf("测试", "验证")
                             AlertTrigger.dispatch(
                                 context,
                                 defaultAlertMode,
                                 "测试提醒",
-                                testKeywords,
+                                listOf("测试", "验证"),
                                 "这是一条测试提醒消息，用于验证提醒功能是否正常。",
                                 "10086"
                             )
                             showTestAlertFeedback = true
-                            isTestingAlert = false
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        enabled = !isTestingAlert,
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryVivid.copy(alpha = 0.1f),
-                            contentColor = PrimaryVivid
+                            containerColor = ElectricBlue.copy(alpha = 0.1f),
+                            contentColor = ElectricBlue
                         )
                     ) {
                         Icon(
@@ -375,18 +211,15 @@ fun SettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isTestingAlert) "发送中..." else "测试提醒", fontWeight = FontWeight.Medium)
+                        Text("测试提醒", fontWeight = FontWeight.Bold)
                     }
-
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    // Clear history button
                     Button(
                         onClick = { showClearHistoryDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
                             contentColor = MaterialTheme.colorScheme.error
@@ -398,91 +231,41 @@ fun SettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("清空历史", fontWeight = FontWeight.Medium)
+                        Text("清空历史", fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            // Section: About
-            item {
+            // —— 关于 ——
+            item(key = "about") {
                 SettingsSectionCard(
                     title = "关于",
                     icon = Icons.Default.Info,
-                    iconTint = Color(0xFF607D8B)
+                    iconTint = InkSecondary
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF607D8B).copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = Color(0xFF607D8B)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "版本",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFF1A1A2E)
-                            )
-                            Text(
-                                "v1.0.0",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF1A1A2E).copy(alpha = 0.5f)
-                            )
-                        }
-                    }
+                    SettingsInfoRow(
+                        icon = Icons.Default.Info,
+                        iconTint = InkSecondary,
+                        title = "版本",
+                        subtitle = "SmartSMS v1.0.0",
+                        actionText = null,
+                        onAction = null
+                    )
                 }
             }
-
-            // Bottom spacing
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-            }
         }
-    }
 
-    // Clear history confirmation dialog
-    if (showClearHistoryDialog) {
-        ConfirmationDialog(
-            title = "清空历史",
-            message = "确定要清空所有提醒历史记录吗？此操作不可撤销。",
-            onConfirm = {
-                // TODO: Wire to actual history clearing when repository is available
-                showClearHistoryDialog = false
-            },
-            onDismiss = {
-                showClearHistoryDialog = false
-            }
-        )
-    }
-
-    // Test alert feedback toast
-    AnimatedVisibility(
-        visible = showTestAlertFeedback,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically()
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.BottomCenter
+        // —— 测试提醒反馈 ——
+        AnimatedVisibility(
+            visible = showTestAlertFeedback,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
         ) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF1A1A2E).copy(alpha = 0.85f),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = InkPrimary.copy(alpha = 0.92f),
                 shadowElevation = 8.dp
             ) {
                 Row(
@@ -492,12 +275,12 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = SuccessVivid,
+                        tint = StatusSuccess,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "提醒已发送",
+                        text = "提醒已触发",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White,
                         fontWeight = FontWeight.Medium
@@ -505,10 +288,25 @@ fun SettingsScreen(
                 }
             }
         }
-        LaunchedEffect(Unit) {
-            delay(2500)
-            showTestAlertFeedback = false
+        LaunchedEffect(showTestAlertFeedback) {
+            if (showTestAlertFeedback) {
+                delay(2500)
+                showTestAlertFeedback = false
+            }
         }
+    }
+
+    // —— 清空历史确认 ——
+    if (showClearHistoryDialog) {
+        ConfirmationDialog(
+            title = "清空历史",
+            message = "确定要清空所有提醒历史记录吗？此操作不可撤销。",
+            onConfirm = {
+                viewModel.clearAllAlerts()
+                showClearHistoryDialog = false
+            },
+            onDismiss = { showClearHistoryDialog = false }
+        )
     }
 }
 
@@ -517,45 +315,44 @@ private fun SettingsSectionCard(
     title: String,
     icon: ImageVector,
     iconTint: Color,
+    subtitle: String = "",
     content: @Composable () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
+    GlassCard(contentPadding = PaddingValues(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconTint.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(iconTint.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = iconTint
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1A1A2E)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp),
+                    tint = iconTint
                 )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            content()
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkSecondary
+                    )
+                }
+            }
         }
+        Spacer(modifier = Modifier.height(16.dp))
+        content()
     }
 }
 
@@ -575,7 +372,7 @@ private fun SettingSwitchRow(
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(iconTint.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
@@ -589,15 +386,15 @@ private fun SettingSwitchRow(
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                title,
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF1A1A2E)
+                color = InkPrimary
             )
             Text(
-                subtitle,
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF1A1A2E).copy(alpha = 0.5f)
+                color = InkSecondary
             )
         }
         Switch(
@@ -605,11 +402,127 @@ private fun SettingSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = iconTint,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                checkedTrackColor = ElectricBlue,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
             )
         )
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    actionText: String?,
+    onAction: (() -> Unit)?
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconTint.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = iconTint
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = InkPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSecondary
+            )
+        }
+        if (actionText != null && onAction != null) {
+            TextButton(onClick = onAction) {
+                Text(actionText, fontWeight = FontWeight.Medium, color = ElectricBlue)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryWarningCard(
+    onQuickFix: () -> Unit,
+    onManual: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = StatusWarning.copy(alpha = 0.1f)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(StatusWarning.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = StatusWarning
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "后台运行受限",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "系统可能会在后台杀死监控服务。建议将 SmartSMS 加入电池优化白名单，确保短信监控不遗漏。",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSecondary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onQuickFix,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusWarning)
+                ) {
+                    Text("一键设置", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
+                    onClick = onManual,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusWarning)
+                ) {
+                    Text("手动设置", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
 
@@ -635,22 +548,10 @@ private fun HistoryRetentionChips(
                         fontWeight = if (selectedDays == value) FontWeight.Bold else FontWeight.Normal
                     )
                 },
-                leadingIcon = if (selectedDays == value) {
-                    {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            tint = PrimaryVivid
-                        )
-                    }
-                } else {
-                    null
-                },
                 modifier = Modifier.weight(1f),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = PrimaryVivid.copy(alpha = 0.12f),
-                    selectedLabelColor = PrimaryVivid
+                    selectedContainerColor = ElectricBlue.copy(alpha = 0.12f),
+                    selectedLabelColor = ElectricBlue
                 )
             )
         }
@@ -658,10 +559,11 @@ private fun HistoryRetentionChips(
 }
 
 class SettingsViewModelFactory(
-    private val preferences: com.smartsms.data.preferences.AppPreferences
+    private val preferences: com.smartsms.data.preferences.AppPreferences,
+    private val repository: com.smartsms.data.repository.SmartSMSRepository
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return SettingsViewModel(preferences) as T
+        return SettingsViewModel(preferences, repository) as T
     }
 }

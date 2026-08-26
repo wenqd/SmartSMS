@@ -1,5 +1,9 @@
 package com.smartsms.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -8,12 +12,54 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.smartsms.ui.theme.PrimaryVivid
+import com.smartsms.ui.theme.ElectricBlue
+import com.smartsms.ui.theme.InkPrimary
+import com.smartsms.ui.theme.SurfaceGlass
+
+/** 浅色玻璃拟态卡片：半透明白 + 高光描边 + 柔和投影 */
+@Composable
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val baseModifier = modifier
+        .shadow(
+            elevation = 10.dp,
+            shape = shape,
+            ambientColor = InkPrimary.copy(alpha = 0.10f),
+            spotColor = InkPrimary.copy(alpha = 0.14f)
+        )
+        .clip(shape)
+        .background(SurfaceGlass.copy(alpha = 0.78f))
+        .border(
+            width = 1.dp,
+            color = Color.White.copy(alpha = 0.9f),
+            shape = shape
+        )
+
+    val finalModifier = if (onClick != null) {
+        baseModifier.clickable(onClick = onClick)
+    } else {
+        baseModifier
+    }
+
+    Column(
+        modifier = finalModifier.padding(contentPadding),
+        content = content
+    )
+}
 
 @Composable
 fun SectionTitle(
@@ -77,9 +123,9 @@ fun PrimaryButton(
             .fillMaxWidth()
             .height(48.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = PrimaryVivid
+            containerColor = ElectricBlue
         )
     ) {
         Text(
@@ -100,8 +146,9 @@ fun SettingsRow(
     Surface(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.small
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f))
     ) {
         Row(
             modifier = Modifier
@@ -151,7 +198,7 @@ fun ConfirmationDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("确认")
+                Text("确认", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
@@ -159,6 +206,6 @@ fun ConfirmationDialog(
                 Text("取消")
             }
         },
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(20.dp)
     )
 }

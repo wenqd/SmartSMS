@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartSMS · 方案一「监控台」浅色版</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+/* ===== 浅色玻璃拟态 tokens ===== */
+:root{
+  --accent:#3B82F6;          /* 电光蓝 */
+  --accent-deep:#2563EB;
+  --accent-soft:#BFDBFE;
+  --accent-bg:#E8F0FE;
+  --bg:#EDF2F8;              /* 页面浅底 */
+  --tint-hi:#F7FAFD;         /* 手机背景高光 */
+  --tint-lo:#E6EDF5;         /* 手机背景暗部 */
+  --glass:rgba(255,255,255,.75);
+  --glass-bd:rgba(255,255,255,.9);
+  --shadow:0 8px 24px rgba(31,58,96,.08);
+  --shadow-blue:0 8px 22px rgba(59,130,246,.22);
+  --txt:#1B2A44;
+  --txt-dim:#64748C;
+  --txt-faint:#94A3B8;
+  --good:#10B981;
+  --warn:#F59E0B;
+  --danger:#EF4444;
+}
+html{background:radial-gradient(900px 480px at 15% -10%,rgba(59,130,246,.12),transparent 60%),radial-gradient(700px 420px at 95% 0%,rgba(56,189,248,.10),transparent 60%),var(--bg);color:var(--txt);font-family:-apple-system,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:48px 24px 80px;display:flex;flex-direction:column;align-items:center}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+
+/* ---------- Header ---------- */
+header{max-width:820px;text-align:center;margin-bottom:34px}
+header .kicker{font-family:ui-monospace,monospace;font-size:12px;letter-spacing:2.5px;color:var(--accent-deep);text-transform:uppercase;margin-bottom:12px;font-weight:700}
+header h1{font-size:30px;font-weight:800;letter-spacing:-.8px}
+header h1 b{color:var(--accent-deep)}
+header p{color:var(--txt-dim);margin-top:10px;font-size:13.5px;line-height:1.8}
+header p b{color:var(--txt)}
+
+/* ---------- Screen switch ---------- */
+.tabs{position:relative;z-index:2;display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;justify-content:center}
+.tabs button{border:1px solid rgba(59,130,246,.25);background:#fff;color:var(--txt-dim);font-size:13px;font-weight:600;padding:9px 18px;border-radius:999px;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(31,58,96,.06);transition:all .2s}
+.tabs button.on{background:linear-gradient(135deg,#3B82F6,#38BDF8);border-color:transparent;color:#fff;box-shadow:var(--shadow-blue)}
+
+/* ---------- Phone ---------- */
+.phone{width:366px;height:772px;border-radius:46px;position:relative;overflow:hidden;background:linear-gradient(172deg,var(--tint-hi) 0%,#F1F5F9 35%,var(--tint-lo) 100%);box-shadow:0 0 0 7px rgba(27,42,68,.14),0 0 0 7px #fff,0 40px 80px rgba(31,58,96,.18),0 0 120px rgba(59,130,246,.20);font-size:13.5px;color:var(--txt)}
+.phone::after{content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);width:108px;height:24px;border-radius:999px;background:#0e1524;z-index:40}
+.screen{position:absolute;inset:0;padding:44px 18px 0;opacity:0;pointer-events:none;transition:opacity .25s;overflow:hidden}
+.screen.on{opacity:1;pointer-events:auto}
+
+.stbar{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:var(--txt);font-family:ui-monospace,monospace;padding:0 2px;margin-bottom:15px}
+.stbar .dots{display:flex;gap:5px}
+.stbar .dots i{width:16px;height:10px;border-radius:3px;background:var(--accent);display:block}
+.stbar .dots i:nth-child(2){background:var(--accent-soft)}
+.stbar .dots i:nth-child(3){background:#CBD5E1}
+.mode-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.9)}
+.card{background:var(--glass);border:1px solid var(--glass-bd);border-radius:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow)}
+
+.bnav{position:absolute;left:14px;right:14px;bottom:14px;height:62px;border-radius:22px;display:flex;justify-content:space-around;align-items:center;background:rgba(255,255,255,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.95);box-shadow:0 10px 30px rgba(31,58,96,.12);z-index:30;font-size:10.5px}
+.bnav div{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--txt-faint)}
+.bnav div svg{width:21px;height:21px;fill:currentColor}
+.bnav div.on{color:var(--accent)}
+.bnav div.on svg{filter:drop-shadow(0 2px 6px rgba(59,130,246,.45))}
+.bnav div.on span{font-weight:700;color:var(--accent-deep)}
+
+/* ===== 屏 A 总览 ===== */
+.hero{display:flex;align-items:center;gap:15px;padding:18px;border-radius:22px;background:linear-gradient(135deg,#fff,#EAF1FE);border:1px solid #fff;box-shadow:0 14px 34px rgba(59,130,246,.14)}
+.radar{width:72px;height:72px;border-radius:50%;flex:none;position:relative;background:conic-gradient(from 0deg,#E2EBFA,var(--accent),#67E8F9,#E2EBFA);display:flex;align-items:center;justify-content:center}
+.radar::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff}
+.radar .core{position:relative;z-index:2;font-size:22px}
+.hero-txt h3{font-size:20px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:8px;color:#14213A}
+.hero-txt h3 .live{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 12px var(--good);animation:blink 1.6s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+.hero-txt p{color:var(--txt-dim);font-size:11.5px;margin-top:5px;line-height:1.6}
+.hero-txt .stats{margin-top:8px;font-size:11.5px;color:var(--txt-dim);font-weight:600}
+.hero-txt .stats b{color:var(--accent-deep);font-size:13px}
+
+.sec-t{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;color:var(--txt-dim);padding:16px 2px 9px;letter-spacing:.3px}
+.sec-t .more{font-size:10.5px;color:var(--accent);font-weight:600}
+.hit{display:flex;gap:10px;padding:12px 12px;margin-bottom:8px;align-items:flex-start}
+.hit .bar{width:3.5px;align-self:stretch;border-radius:3px;flex:none}
+.hit .h-line{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:800;color:var(--txt)}
+.hit .h-line .t{font-size:10px;color:var(--txt-faint);font-weight:600;margin-left:auto;font-family:ui-monospace,monospace}
+.hit .h-body{font-size:11.5px;color:var(--txt-dim);line-height:1.6;margin-top:4px}
+.hit .h-body b{color:var(--txt);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ch{padding:13px;border-radius:16px;background:#fff;border:1px solid rgba(203,213,225,.7);box-shadow:0 6px 18px rgba(31,58,96,.06)}
+.ch .nm{font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:6px}
+.ch .kw{font-size:9.5px;color:var(--txt-faint);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .ft{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.ch .hits{font-size:9.5px;color:var(--txt-faint);font-family:ui-monospace,monospace;font-weight:600}
+.ch .sw{width:30px;height:17px;border-radius:999px;background:var(--accent);position:relative;flex:none}
+.ch .sw::after{content:"";position:absolute;top:2.5px;right:2.5px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.ch.off .sw{background:#CBD5E1}
+.ch.off .sw::after{left:2.5px;right:auto}
+.ch.new{border:1.5px dashed #B6C3D6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--txt-faint);background:rgba(255,255,255,.5);box-shadow:none}
+.ch.new .plus{width:30px;height:30px;border-radius:50%;border:1.5px solid #B6C3D6;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--accent)}
+.fab{position:absolute;right:22px;bottom:84px;width:52px;height:52px;border-radius:18px;background:linear-gradient(135deg,#3B82F6,#38BDF8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:700;box-shadow:var(--shadow-blue);z-index:35}
+
+/* ===== 屏 B 编辑抽屉 ===== */
+.dim-bg{position:absolute;inset:0;background:rgba(27,42,68,.16);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.drawer{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#fff,#F4F8FD);border-radius:28px 28px 0 0;padding:14px 20px 20px;z-index:40;box-shadow:0 -20px 50px rgba(31,58,96,.15);border-top:1px solid #fff}
+.drawer .grip{width:44px;height:5px;border-radius:99px;background:#D7DFEA;margin:0 auto 16px}
+.dlab{font-size:11px;color:var(--txt-dim);font-weight:700;letter-spacing:.4px;margin-bottom:7px}
+.inp{background:#fff;border:1px solid #D7E0EC;border-radius:13px;padding:12px 14px;font-size:14.5px;font-weight:700;color:var(--txt);margin-bottom:14px;box-shadow:inset 0 1px 3px rgba(31,58,96,.05)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:15px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--accent-bg);border:1px solid rgba(59,130,246,.35);color:var(--accent-deep);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700}
+.chip i{font-style:normal;color:var(--txt-faint);font-size:13px}
+.chip.add{background:#fff;border:1.5px dashed #B6C3D6;color:var(--txt-faint)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:17px}
+.mode{border:1px solid #DDE5F0;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px;background:#fff;box-shadow:0 3px 10px rgba(31,58,96,.05)}
+.mode .tit{font-size:12.5px;font-weight:800;color:var(--txt)}
+.mode .desc{font-size:9.5px;line-height:1.5;color:var(--txt-faint)}
+.mode.on{border-color:var(--accent);background:var(--accent-bg);box-shadow:0 0 0 2px rgba(59,130,246,.18)}
+.mode.on .tit{color:var(--accent-deep)}
+.row-sw{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--txt-dim);margin-bottom:17px;font-weight:600}
+.row-sw .sw{width:42px;height:24px;border-radius:999px;background:var(--accent);position:relative}
+.row-sw .sw::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.btns{display:flex;gap:10px}
+.btn{flex:1;text-align:center;border-radius:14px;padding:13px;font-size:13.5px;font-weight:800}
+.btn.del{background:#FDF0F0;color:var(--danger)}
+.btn.save{background:linear-gradient(135deg,#3B82F6,#38BDF8);color:#fff;box-shadow:var(--shadow-blue)}
+
+/* ===== 屏 C 记录页 ===== */
+.page-h h3{font-size:20px;font-weight:800;letter-spacing:-.4px}
+.page-h p{font-size:10.5px;color:var(--txt-faint);margin-top:3px}
+.f-chips{display:flex;gap:8px;margin:14px 0 12px}
+.f-chip{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:700;background:#fff;border:1px solid #DDE5F0;color:var(--txt-dim)}
+.f-chip.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-deep)}
+.date-h{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:800;color:var(--txt-faint);padding:13px 2px 8px;letter-spacing:.5px}
+.date-h::after{content:"";flex:1;height:1px;background:#E3EAF3}
+.h-card{padding:13px 14px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+.h-top{display:flex;justify-content:space-between;align-items:center}
+.h-time{font-family:ui-monospace,monospace;font-size:12.5px;font-weight:800;color:var(--txt)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px}
+.badge.done{background:#E7F8F0;color:#059669}
+.badge.wait{background:#FFF6E6;color:#B45309}
+.h-tag{display:inline-block;font-size:10px;font-weight:800;padding:3px 9px;border-radius:7px;background:var(--accent-bg);color:var(--accent-deep);width:fit-content}
+.h-sender{font-size:10.5px;color:var(--txt-faint);font-family:ui-monospace,monospace}
+.h-body{font-size:12px;color:var(--txt-dim);line-height:1.65}
+
+/* ===== 屏 D 设置页 ===== */
+.set-sec{font-size:11px;font-weight:800;color:var(--txt-faint);letter-spacing:.6px;padding:14px 2px 8px}
+.set-card{padding:4px 16px;overflow:hidden}
+.set-row{display:flex;justify-content:space-between;align-items:center;padding:13px 0}
+.set-row+.set-row{border-top:1px solid #EDF2F8}
+.set-l{display:flex;align-items:center;gap:11px}
+.set-ic{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.set-l b{font-size:13px;font-weight:700;display:block}
+.set-l small{font-size:10px;color:var(--txt-faint)}
+.set-v{font-size:12px;color:var(--txt-dim);font-weight:600;display:flex;align-items:center;gap:5px}
+.sw2{width:38px;height:22px;border-radius:999px;background:var(--accent);position:relative;flex:none}
+.sw2::after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.sw2.off{background:#CBD5E1}
+.sw2.off::after{left:3px;right:auto}
+.set-row .danger-t{color:var(--danger)}
+
+/* ===== 屏 E 全屏提醒 ===== */
+.alert-bg{position:absolute;inset:0;background:linear-gradient(160deg,#7F1D1D 0%,#B91C1C 30%,#EA580C 62%,#7F1D1D 100%);animation:flashPulse 1.5s ease-in-out infinite}
+@keyframes flashPulse{0%,100%{opacity:1}50%{opacity:.88}}
+.alert-screen{position:absolute;inset:0;padding:44px 20px 0;z-index:2;display:flex;flex-direction:column}
+.alert-st{display:flex;justify-content:space-between;font-family:ui-monospace,monospace;font-size:11px;font-weight:800;color:rgba(255,255,255,.92);padding:0 2px;margin-bottom:22px}
+.alert-title{text-align:center;margin-bottom:22px}
+.alert-title .warn{font-size:42px;animation:shake .5s ease-in-out infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+.alert-title h3{color:#fff;font-size:24px;font-weight:800;letter-spacing:-.5px;text-shadow:0 2px 18px rgba(0,0,0,.4);margin-top:8px}
+.a-card{flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:22px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:18px;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.a-row{display:flex;justify-content:space-between}
+.a-label{font-size:10px;color:rgba(255,255,255,.65);font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.a-val{font-size:14px;font-weight:700;color:#fff;margin-top:4px}
+.a-val.hl{color:#FDE047;font-size:16px;text-shadow:0 0 16px rgba(253,224,71,.55)}
+.a-body{font-size:12.5px;line-height:1.75;color:rgba(255,255,255,.93);padding:12px;background:rgba(0,0,0,.22);border-radius:12px;border-left:3px solid #FDE047;margin-top:16px}
+.a-time{font-family:ui-monospace,monospace;font-size:30px;font-weight:600;color:#fff;text-align:center;margin-top:auto;padding-top:14px;text-shadow:0 2px 20px rgba(0,0,0,.45)}
+.a-close{margin-top:18px;width:100%;padding:15px;border-radius:15px;background:#fff;color:#7F1D1D;border:none;font-size:15.5px;font-weight:800;font-family:inherit;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.theme-note{font-size:11px;color:var(--txt-faint);text-align:center;margin-top:26px;max-width:520px;line-height:1.8}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">SmartSMS · Plan 1 · Light Glassmorphism</div>
+  <h1>方案一 · 监控台 <b>浅色版</b></h1>
+  <p>UX 架构=监控仪表盘（状态大卡 + 实时命中流 + 频道网格），编辑=底部抽屉。<b>浅色玻璃拟态</b>（白色磨砂卡片 + 电光蓝强调 + 柔和投影），同一套交互，明亮通透。全屏提醒保持红色系，因为它必须一眼抓住你。</p>
+</header>
+
+<div class="tabs">
+  <button class="on" data-s="a">总览</button>
+  <button data-s="b">编辑抽屉</button>
+  <button data-s="c">记录页</button>
+  <button data-s="d">设置页</button>
+  <button data-s="e">全屏提醒</button>
+</div>
+
+<div class="phone">
+  <!-- ===== A 总览 ===== -->
+  <div class="screen on" id="s-a">
+    <div class="stbar"><span>09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="hero">
+      <div class="radar"><span class="core">📡</span></div>
+      <div class="hero-txt">
+        <h3>监控中 <span class="live"></span></h3>
+        <p>已守护 2 天 14 小时 · 3 个频道在线</p>
+        <div class="stats">今日命中 <b>03</b> · 累计 <b>37</b></div>
+      </div>
+    </div>
+    <div class="sec-t"><span>最近命中</span><span class="more">刚刚更新 ↻</span></div>
+    <feed>
+      <div class="hit card"><div class="bar" style="background:linear-gradient(180deg,#F59E0B,#EAB308)"></div>
+        <div style="min-width:0"><div class="h-line">⚡ 地震预警 <span class="mode-dot" style="color:#F59E0B"></span><span class="t">14:32</span></div>
+        <div class="h-body"><b>四川雅安发生5.2级地震</b>，震中位于北纬30.2°，雅安及周边有震感…</div></div>
+      </div>
+      <div class="hit card"><div class="bar" style="background:linear-gradient(180deg,#3B82F6,#38BDF8)"></div>
+        <div style="min-width:0"><div class="h-line">🔔 转账提醒 <span class="mode-dot" style="color:#3B82F6"></span><span class="t">14:31</span></div>
+        <div class="h-body">尾号<b>8888</b> 账户收入 <b>¥500.00</b>，余额 ¥2,340.10</div></div>
+      </div>
+      <div class="hit card"><div class="bar" style="background:linear-gradient(180deg,#CBD5E1,#94A3B8)"></div>
+        <div style="min-width:0"><div class="h-line">🤐 营销拦截 <span class="mode-dot" style="color:#94A3B8"></span><span class="t">14:28</span></div>
+        <div class="h-body">已<b>静默</b>吞掉 1 条「88VIP 限时5折」</div></div>
+      </div>
+    </feed>
+    <div class="sec-t"><span>监控频道</span><span class="more">点按编辑</span></div>
+    <div class="grid2">
+      <div class="ch"><div class="nm"><span class="mode-dot" style="color:#F59E0B"></span>地震预警</div><div class="kw">#地震 · #震级 · #预警</div>
+        <div class="ft"><span class="hits">命中 12</span><span class="sw"></span></div></div>
+      <div class="ch"><div class="nm"><span class="mode-dot" style="color:#3B82F6"></span>转账提醒</div><div class="kw">#转账 · #收入 · #余额</div>
+        <div class="ft"><span class="hits">命中 05</span><span class="sw"></span></div></div>
+      <div class="ch off"><div class="nm"><span class="mode-dot" style="color:#94A3B8"></span>广告拦截</div><div class="kw">#营销 · #优惠 · #领券</div>
+        <div class="ft"><span class="hits">已暂停</span><span class="sw"></span></div></div>
+      <div class="ch new"><span class="plus">+</span>新建频道</div>
+    </div>
+    <div class="fab">+</div>
+    <div class="bnav">
+      <div class="on"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 2.06A8 8 0 0 1 20 12h-7V4.06z"/></svg><span>监控</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h1V10l-2-2zm-8 9H9a3 3 0 0 0-4 2H6a3 3 0 0 1 0 2H3v-3h17v3h-3z"/></svg><span>记录</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>设置</span></div>
+    </div>
+  </div>
+
+  <!-- ===== B 编辑抽屉 ===== -->
+  <div class="screen" id="s-b">
+    <div style="opacity:.0;pointer-events:none">
+
+    </div>
+    <div class="dim-bg"></div>
+    <div class="drawer">
+      <div class="grip"></div>
+      <div class="dlab">频道名称</div>
+      <div class="inp">地震预警</div>
+      <div class="dlab">监控关键词</div>
+      <div class="chips">
+        <span class="chip">#地震 <i>×</i></span>
+        <span class="chip">#震级 <i>×</i></span>
+        <span class="chip">#预警 <i>×</i></span>
+        <span class="chip add">+ 添加</span>
+      </div>
+      <div class="dlab">提醒模式</div>
+      <div class="modes">
+        <div class="mode on"><span class="tit">⚡ 闪屏</span><span class="desc">全屏闪烁 · 最强</span></div>
+        <div class="mode"><span class="tit">🪟 悬浮窗</span><span class="desc">顶部全屏 · 需手动关</span></div>
+        <div class="mode"><span class="tit">🔔 强化通知</span><span class="desc">持续响铃 + 震动</span></div>
+        <div class="mode"><span class="tit">🤐 静默</span><span class="desc">仅记录不打扰</span></div>
+      </div>
+      <div class="row-sw"><span>命中后自动标记已处理</span><span class="sw"></span></div>
+      <div class="btns"><div class="btn del">删除频道</div><div class="btn save">保存频道</div></div>
+    </div>
+  </div>
+
+  <!-- ===== C 记录页 ===== -->
+  <div class="screen" id="s-c">
+    <div class="stbar"><span>09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="page-h"><h3>记录</h3><p>全部命中 · 长按可标记处理</p></div>
+    <div class="f-chips"><span class="f-chip on">全部</span><span class="f-chip">未处理</span><span class="f-chip">已处理</span></div>
+    <div class="date-h">今天 · 3 条</div>
+    <div class="h-card card">
+      <div class="h-top"><span class="h-time">14:32</span><span class="badge wait">待处理</span></div>
+      <span class="h-tag">⚡ 地震预警</span>
+      <div class="h-body">四川雅安发生5.2级地震，震中北纬30.2°… <b style="color:var(--txt)">手机<span style="color:#F59E0B">地震</span>预警</b></div>
+      <span class="h-sender">138****1234</span>
+    </div>
+    <div class="h-card card">
+      <div class="h-top"><span class="h-time">14:31</span><span class="badge done">已处理</span></div>
+      <span class="h-tag">🔔 转账提醒</span>
+      <div class="h-body">尾号 8888 账户收入 ¥500.00，余额 ¥2,340.10</div>
+      <span class="h-sender">10086</span>
+    </div>
+    <div class="h-card card">
+      <div class="h-top"><span class="h-time">14:28</span><span class="badge done">已处理</span></div>
+      <span class="h-tag">🤐 营销拦截</span>
+      <div class="h-body">已静默吞掉「88VIP 限时5折」</div>
+      <span class="h-sender">10690123</span>
+    </div>
+    <div class="date-h">昨天 · 1 条</div>
+    <div class="h-card card">
+      <div class="h-top"><span class="h-time">20:47</span><span class="badge done">已处理</span></div>
+      <span class="h-tag">🔔 账单提醒</span>
+      <div class="h-body">本月电费已出账 ¥86.40，请及时缴纳</div>
+      <span class="h-sender">户号 0030***</span>
+    </div>
+    <div class="bnav">
+      <div><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 2.06A8 8 0 0 1 20 12h-7V4.06z"/></svg><span>监控</span></div>
+      <div class="on"><svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h1V10l-2-2zm-8 9H9a3 3 0 0 0-4 2H6a3 3 0 0 1 0 2H3v-3h17v3h-3z"/></svg><span>记录</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>设置</span></div>
+    </div>
+  </div>
+
+  <!-- ===== D 设置页 ===== -->
+  <div class="screen" id="s-d">
+    <div class="stbar"><span>09:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="page-h" style="margin-bottom:6px"><h3>设置</h3><p>监控与提醒的个人偏好</p></div>
+    <div class="set-sec">提醒</div>
+    <div class="set-card card">
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:var(--accent-bg)">⚡</span><div><b>默认提醒模式</b><small>新频道自动使用</small></div></div><span class="set-v">闪屏 〉</span></div>
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:#FFF6E6">📳</span><div><b>震动强度</b><small>使用警报级最强震动</small></div></div><span class="set-v">最强 〉</span></div>
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:#E7F8F0">🔔</span><div><b>提醒铃声</b><small>设备默认闹钟声</small></div></div><span class="set-v">闹钟 〉</span></div>
+    </div>
+    <div class="set-sec">权限与守护</div>
+    <div class="set-card card">
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:var(--accent-bg)">✉️</span><div><b>短信读取</b><small>检测短信正文</small></div></div><span class="set-v" style="color:var(--good)">已授权</span></div>
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:#FFF6E6">🔔</span><div><b>通知权限</b><small>强提醒与前台服务通知</small></div></div><span class="set-v" style="color:var(--good)">已授权</span></div>
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:#E7F8F0">🚀</span><div><b>开机自启</b><small>重启后自动恢复监控</small></div></div><span class="sw2"></span></div>
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:var(--accent-bg)">🔋</span><div><b>电池优化豁免</b><small>防止系统杀死服务</small></div></div><span class="sw2"></span></div>
+    </div>
+    <div class="set-sec">数据</div>
+    <div class="set-card card">
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:#EDF2F8">🗂</span><div><b>历史保留期</b><small>超过自动清理</small></div></div><span class="set-v">30 天 〉</span></div>
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:#FDF0F0">🗑</span><div><b>清空历史</b><small>删除所有记录</small></div></div><span class="set-v danger-t">清空 〉</span></div>
+    </div>
+    <div class="set-sec">关于</div>
+    <div class="set-card card">
+      <div class="set-row"><div class="set-l"><span class="set-ic" style="background:var(--accent-bg)">💠</span><div><b>SmartSMS</b><small>2026 · 本地监控，数据不出手机</small></div></div><span class="set-v">v1.2.0</span></div>
+    </div>
+    <div class="bnav">
+      <div><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 2.06A8 8 0 0 1 20 12h-7V4.06z"/></svg><span>监控</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h1V10l-2-2zm-8 9H9a3 3 0 0 0-4 2H6a3 3 0 0 1 0 2H3v-3h17v3h-3z"/></svg><span>记录</span></div>
+      <div class="on"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>设置</span></div>
+    </div>
+  </div>
+
+  <!-- ===== E 全屏提醒 ===== -->
+  <div class="screen" id="s-e">
+    <div class="alert-bg"></div>
+    <div class="alert-screen">
+      <div class="alert-st"><span>SmartSMS ALERT</span><span>SERVICE 09:41</span></div>
+      <div class="alert-title"><div class="warn">⚠️</div><h3>命中预警</h3></div>
+      <div class="a-card">
+        <div class="a-row"><div><div class="a-label">规则名称</div><div class="a-val">地震预警</div></div>
+        <div style="text-align:right"><div class="a-label">发送方</div><div class="a-val mono" style="font-size:12.5px">138****1234</div></div></div>
+        <div class="a-row" style="margin-top:14px"><div><div class="a-label">命中关键字</div><div class="a-val hl">「地震」「震级」</div></div></div>
+        <div class="a-body">【地震台网】今日14时30分在四川省雅安市发生5.2级地震，震中位于北纬30.2度，东经103.0度，请注意安全。</div>
+        <div class="a-time">14:32:18</div>
+      </div>
+      <button class="a-close">关闭提醒</button>
+    </div>
+  </div>
+</div>
+
+<div class="theme-note">全屏提醒（FLASH/FLOATING）不跟随浅色主题，保持深红警报色 —— 它的职责永远是「第一时间抓住你」。配色：电光蓝 <b style="color:var(--txt)">#3B82F6</b> 全局强调，150% 圆角白色磨砂卡片，浅灰蓝底 <b style="color:var(--txt)">#EDF2F8</b>。</div>
+
+<script>
+  const btns=document.querySelectorAll('.tabs button');
+  btns.forEach(b=>b.addEventListener('click',()=>{
+    btns.forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    document.querySelectorAll('.phone .screen').forEach(s=>s.classList.remove('on'));
+    document.getElementById('s-'+b.dataset.s).classList.add('on');
+  }));
+</script>
+</body>
+</html>

@@ -1,7 +1,9 @@
 package com.smartsms.service
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 class SmsMonitoringService : Service() {
@@ -33,6 +36,14 @@ class SmsMonitoringService : Service() {
     private var smsObserver: ContentObserver? = null
     private val lastProcessedSmsTime = AtomicLong(0L)
     private val processLock = Mutex()
+
+    /**
+     * 双通道去重：SmsReceiver 广播与 ContentObserver 会在几百毫秒内先后触发同一条短信，
+     * 用 (sender|body) 的最近处理时间窗口拦截重复处理。
+     */
+    private val recentSmsHashes = ConcurrentHashMap<String, Long>()
+    private val DEDUP_WINDOW_MS = 8_000L
+    private val MAX_DEDUP_ENTRIES = 32
 
     override fun onCreate() {
         super.onCreate()
@@ -54,8 +65,24 @@ class SmsMonitoringService : Service() {
             Log.e("SmsMonitoringService", "Failed to start foreground", e)
         }
 
+        // 服务每次启动时按保留期清理一次过期历史
+        cleanupExpiredHistory()
+
         // Register ContentObserver as fallback for Android 14+ where SMS_RECEIVED broadcast is restricted
         registerSmsContentObserver()
+    }
+
+    private fun cleanupExpiredHistory() {
+        serviceScope.launch {
+            try {
+                val app = application as com.smartsms.SmartSMSApp
+                app.preferences.historyRetentionDays.collect { days ->
+                    repository.purgeOldHistory(days)
+                }
+            } catch (e: Exception) {
+                Log.e("SmsMonitoringService", "Error cleaning expired history", e)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -177,6 +204,22 @@ class SmsMonitoringService : Service() {
     private suspend fun processSms(smsBody: String, sender: String?) {
         Log.d("SmsMonitoringService", "processSms: body=${smsBody.take(100)}, sender=$sender")
 
+        // 双通道去重：同一条短信在去重窗口内只处理一次
+        val hash = "${sender.orEmpty().takeLast(4)}|${smsBody.take(120)}"
+        val now = System.currentTimeMillis()
+        val lastHandled = recentSmsHashes[hash]
+        if (lastHandled != null && now - lastHandled < DEDUP_WINDOW_MS) {
+            Log.d("SmsMonitoringService", "processSms: duplicate SMS skipped (dedup window)")
+            return
+        }
+        recentSmsHashes[hash] = now
+        if (recentSmsHashes.size > MAX_DEDUP_ENTRIES) {
+            val expiredKeys = recentSmsHashes.entries
+                .filter { now - it.value >= DEDUP_WINDOW_MS }
+                .map { it.key }
+            expiredKeys.forEach { recentSmsHashes.remove(it) }
+        }
+
         val enabledRules = repository.getEnabledRules()
         Log.d("SmsMonitoringService", "Found ${enabledRules.size} enabled rule(s)")
 
@@ -228,6 +271,22 @@ class SmsMonitoringService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        /** 监控台用：查询本服务是否正在运行 */
+        fun isRunning(context: Context): Boolean {
+            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                ?: return false
+            return try {
+                activityManager.getRunningServices(Int.MAX_VALUE).any {
+                    it.service.className == SmsMonitoringService::class.java.name
+                }
+            } catch (e: Exception) {
+                Log.e("SmsMonitoringService", "Failed to check running state", e)
+                false
+            }
+        }
+    }
 
     override fun onDestroy() {
         Log.d("SmsMonitoringService", "Service onDestroy")
