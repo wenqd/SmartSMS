@@ -3,8 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- SMS Icon shape -->
+    <!-- 3D highlight -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,30c-6.6,0 -12,5.4 -12,12c0,3.1 1.2,6 3.2,8.1L43.2,54L36,60l6,-6l3.5,3.5C48.1,59.2 51,60 54,60c6.6,0 12,-5.4 12,-12S60.6,30 54,30zM54,34c4.4,0 8,3.6 8,8s-3.6,8 -8,8s-8,-3.6 -8,-8S49.6,34 54,34z"/>
+        android:fillColor="#1AFFFFFF"
+        android:pathData="M26,26 A28,16 0 0,1 70,26 Z"/>
+    <!-- SMS bubble -->
+    <path
+        android:fillColor="#F2F2F2"
+        android:pathData="M34,38 Q34,30 42,30 L66,30 Q74,30 74,38 L74,54 Q74,62 66,62 L52,62 L42,72 L42,62 Q34,62 34,54 Z"/>
+    <!-- Lightning bolt -->
+    <path
+        android:fillColor="#FFD93D"
+        android:pathData="M56,34 L48,48 L53,48 L49,60 L61,45 L56,45 Z"/>
 </vector>
