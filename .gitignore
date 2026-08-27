@@ -3,3 +3,6 @@
 .omc/
 app/build/
 build/
+
+# 本地 Claude 个人目录（设计稿等，不进仓库）
+.claude/
