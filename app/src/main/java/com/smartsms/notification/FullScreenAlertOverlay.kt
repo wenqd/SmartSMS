@@ -14,8 +14,10 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -29,6 +31,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.smartsms.ui.screens.FullScreenAlertActivity
 import com.smartsms.ui.screens.FullScreenAlertContent
+import com.smartsms.ui.theme.FlashAlertGradient1
 import com.smartsms.ui.theme.SmartSMSTheme
 
 /**
@@ -95,6 +98,8 @@ object FullScreenAlertOverlay {
                     override val viewModelStore = ViewModelStore()
                 })
                 setViewTreeSavedStateRegistryOwner(owner)
+                // 系统栏背景由覆盖层自绘深红，避免状态栏区域露出下面浅色界面
+                setBackgroundColor(FlashAlertGradient1.toArgb())
                 setContent {
                     SmartSMSTheme(lightStatusBar = false) {
                         FullScreenAlertContent(
@@ -116,7 +121,9 @@ object FullScreenAlertOverlay {
                         WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
                         WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                         WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        // 让覆盖层自绘系统栏背景（深红），否则状态栏区域露出浅色内容
+                        WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
@@ -127,6 +134,14 @@ object FullScreenAlertOverlay {
                 wm.addView(composeView, params)
                 rootView = composeView
                 composeView.requestFocus()
+                // 深红全屏背景上状态栏/导航栏图标切换为白色（ViewCompat 适配独立 View 树）。
+                // 窗口移除后系统会按顶层窗口自动恢复图标颜色，这里无需手动还原。
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    ViewCompat.getWindowInsetsController(composeView)?.apply {
+                        isAppearanceLightStatusBars = false
+                        isAppearanceLightNavigationBars = false
+                    }
+                }
                 playAlertSignal(context)
                 Log.d("FullScreenAlertOverlay", "Full-screen alert overlay shown (flash=$isFlash)")
             } catch (e: Exception) {
