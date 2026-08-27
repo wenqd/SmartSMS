@@ -30,6 +30,21 @@ object AppIcons {
         close()
     }
 
+    /** 圆角矩（直线 + 四角圆弧，k=0.5523r）*/
+    private fun PathBuilder.rrect(x: Float, y: Float, w: Float, h: Float, r: Float) {
+        val k = r * 0.5523f
+        moveTo(x + r, y)
+        lineTo(x + w - r, y)
+        curveTo(x + w - r, y + r * k, x + w - r * k, y + r, x + w, y + r)
+        lineTo(x + w, y + h - r)
+        curveTo(x + w - r * k, y + h - r, x + w - r, y + h - r * k, x + w - r, y + h)
+        lineTo(x + r, y + h)
+        curveTo(x + r, y + h - r * k, x + r * k, y + h - r, x, y + h - r)
+        lineTo(x, y + r)
+        curveTo(x + r * k, y + r, x + r, y + r * k, x + r, y)
+        close()
+    }
+
     /** 时钟（记录）— 圆环 + 指针 */
     val Clock: ImageVector by lazy {
         ImageVector.Builder(
@@ -266,6 +281,42 @@ object AppIcons {
                 curveTo(12.9f, 12.9f, 12.34f, 13.4f, 11.65f, 13.4f)
                 curveTo(10.96f, 13.4f, 10.4f, 12.9f, 10.4f, 12.2f)
                 close()
+            }
+        }.build()
+    }
+
+    /** 悬浮窗（设置·全屏弹窗权限）：层叠双窗 */
+    val Overlay: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "AppOverlay",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = null, stroke = SolidColor(ink), strokeLineWidth = LW, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                rrect(3.5f, 3.5f, 12.5f, 12.5f, 2.2f)  // 底层窗口
+                rrect(8.5f, 8.5f, 12.5f, 12.5f, 2.2f)  // 上层悬浮窗
+            }
+        }.build()
+    }
+
+    /** 后台弹出（设置·MIUI 后台弹出界面）：窗口 + 弹出箭头 */
+    val Popup: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "AppPopup",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = null, stroke = SolidColor(ink), strokeLineWidth = LW, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                rrect(3.5f, 7f, 14f, 13.5f, 2f)
+                moveTo(10.5f, 7f)
+                lineTo(17.5f, 2.5f)
+                moveTo(13.8f, 3f)
+                lineTo(17.5f, 2.5f)
+                lineTo(17.5f, 6.6f)
             }
         }.build()
     }

@@ -40,11 +40,16 @@ fun SmartSMSTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
-            // 默认浅色主题用深色图标；全屏警报页（深红背景）传 false 使用白色图标
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = lightStatusBar
-                isAppearanceLightNavigationBars = lightStatusBar
+            // 覆盖层窗口（全屏强提醒的 ComposeView）的 context 是 Service 而非 Activity，
+            // 这里只对 Activity 窗口调系统栏图标颜色，非 Activity 直接跳过。
+            val activity = view.context as? Activity
+            if (activity != null) {
+                val window = activity.window
+                // 默认浅色主题用深色图标；全屏警报页（深红背景）传 false 使用白色图标
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = lightStatusBar
+                    isAppearanceLightNavigationBars = lightStatusBar
+                }
             }
         }
     }

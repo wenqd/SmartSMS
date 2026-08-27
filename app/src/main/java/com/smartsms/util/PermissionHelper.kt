@@ -66,4 +66,25 @@ object PermissionHelper {
         }
         context.startActivity(intent)
     }
+
+    /**
+     * 悬浮窗（SYSTEM_ALERT_WINDOW）设置页 Intent。
+     * 该权限是 Android 14+ 后台 Activity 启动限制(BAL)的官方永久豁免，
+     * 授权后短信到达时即使 App 在后台也能直接拉起全屏强提醒。
+     */
+    fun overlayPermissionSettingsIntent(context: Context): Intent {
+        val overlay = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}")
+        )
+        if (overlay.resolveActivity(context.packageManager) != null) return overlay
+        return appDetailsIntent(context)
+    }
+
+    /** 应用详情页（MIUI 后台弹出界面等入口所在） */
+    fun appDetailsIntent(context: Context): Intent =
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        )
 }

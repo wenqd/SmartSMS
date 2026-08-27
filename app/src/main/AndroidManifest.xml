@@ -23,6 +23,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- 悬浮窗权限：Android 14+ 后台 Activity 启动限制(BAL)的官方永久豁免，
+         短信到达时即使 App 在后台也能弹出全屏强提醒。需用户在系统设置中手动授权。 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Exact alarm for scheduling -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 

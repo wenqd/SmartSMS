@@ -1,5 +1,7 @@
 package com.smartsms.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -75,6 +77,13 @@ fun SettingsScreen(
     val defaultMode by viewModel.defaultAlertMode.collectAsState()
     val autoStart by viewModel.autoStart.collectAsState()
     val retention by viewModel.historyRetentionDays.collectAsState()
+
+    // 悬浮窗权限状态：从系统设置页返回后刷新。
+    // Android 14+ 后台 Activity 启动限制(BAL)的官方豁免，授权后后台也能弹出全屏强提醒。
+    var hasOverlay by remember { mutableStateOf(PermissionHelper.hasOverlayPermission(context.applicationContext)) }
+    val overlayLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        hasOverlay = PermissionHelper.hasOverlayPermission(context.applicationContext)
+    }
 
     var showModeSheet by remember { mutableStateOf(false) }
     var showRetentionDialog by remember { mutableStateOf(false) }
@@ -161,6 +170,42 @@ fun SettingsScreen(
                         title = "电池优化",
                         desc = "建议允许 SmartSMS 在后台稳定运行",
                         onClick = { PermissionHelper.openBatterySettings(context) },
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = DotInactive,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                    SettingRow(
+                        icon = AppIcons.Overlay,
+                        bg = if (hasOverlay) ElectricBlueMist else NeutralGray,
+                        tint = if (hasOverlay) ElectricBlue else InkTertiary,
+                        title = "全屏弹窗权限",
+                        desc = if (hasOverlay) {
+                            "已开启 · 后台收到短信也能弹出全屏强提醒"
+                        } else {
+                            "未开启 · 后台强提醒会被系统拦截"
+                        },
+                        onClick = { overlayLauncher.launch(PermissionHelper.overlayPermissionSettingsIntent(context)) },
+                        trailing = {
+                            Text(
+                                text = if (hasOverlay) "已开启" else "去设置",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (hasOverlay) StatusSuccess else ElectricBlue
+                            )
+                        }
+                    )
+                    SettingRow(
+                        icon = AppIcons.Popup,
+                        bg = ElectricBlueMist,
+                        tint = ElectricBlue,
+                        title = "后台弹出界面",
+                        desc = "小米/HyperOS 需放行「后台弹出界面」，否则系统仍会拦截后台弹窗",
+                        onClick = { overlayLauncher.launch(PermissionHelper.appDetailsIntent(context)) },
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

@@ -55,7 +55,8 @@ object NotificationHelper {
         smsBody: String,
         sender: String?,
         fullScreenIntent: PendingIntent? = null,
-        contentIntent: PendingIntent? = null
+        contentIntent: PendingIntent? = null,
+        vibrate: Boolean = true
     ): Notification {
         val builder = NotificationCompat.Builder(context, Constants.NOTIFICATION_CHANNEL_ALERT)
             .setContentTitle("${context.getString(R.string.keyword_matched)}: $matchedKeywords")
@@ -65,8 +66,10 @@ object NotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setVibrate(longArrayOf(0, 500, 200, 500, 200, 500))
             .setAutoCancel(true)
+            .apply {
+                if (vibrate) setVibrate(longArrayOf(0, 500, 200, 500, 200, 500))
+            }
 
         // full_screen_intent: tries to show on lockscreen (may be blocked by Android 15 BAL)
         if (fullScreenIntent != null) {
