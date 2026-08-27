@@ -1,18 +1,63 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 3D highlight -->
+    <!-- 扫描扇区（雷达） -->
     <path
-        android:fillColor="#1AFFFFFF"
-        android:pathData="M26,26 A28,16 0 0,1 70,26 Z"/>
-    <!-- SMS bubble -->
+        android:pathData="M54,54 L54,22 A32,32 0 0,1 76.6,31.4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54" android:startY="54"
+                android:endX="76.6" android:endY="31.4"
+                android:startColor="#803B82F6"
+                android:endColor="#003B82F6"/>
+        </aapt:attr>
+    </path>
+    <!-- 雷达外环 -->
     <path
-        android:fillColor="#F2F2F2"
-        android:pathData="M34,38 Q34,30 42,30 L66,30 Q74,30 74,38 L74,54 Q74,62 66,62 L52,62 L42,72 L42,62 Q34,62 34,54 Z"/>
-    <!-- Lightning bolt -->
+        android:pathData="M24,54 A30,30 0 1,0 84,54 A30,30 0 1,0 24,54 Z"
+        android:strokeColor="#333B82F6"
+        android:strokeWidth="3"
+        android:fillColor="#00000000"/>
+    <!-- 雷达内环 -->
     <path
-        android:fillColor="#FFD93D"
-        android:pathData="M56,34 L48,48 L53,48 L49,60 L61,45 L56,45 Z"/>
+        android:pathData="M36,54 A18,18 0 1,0 72,54 A18,18 0 1,0 36,54 Z"
+        android:strokeColor="#803B82F6"
+        android:strokeWidth="3.5"
+        android:fillColor="#00000000"/>
+    <!-- 声呐点：外环顶部 -->
+    <path
+        android:pathData="M50.8,24 A3.2,3.2 0 1,0 57.2,24 A3.2,3.2 0 1,0 50.8,24 Z"
+        android:fillColor="#3B82F6"/>
+    <!-- 声呐点：外环右下 -->
+    <path
+        android:pathData="M71.8,75 A3.2,3.2 0 1,0 78.2,75 A3.2,3.2 0 1,0 71.8,75 Z"
+        android:fillColor="#C73B82F6"/>
+    <!-- 声呐点：内环底部 -->
+    <path
+        android:pathData="M51.2,72 A2.8,2.8 0 1,0 56.8,72 A2.8,2.8 0 1,0 51.2,72 Z"
+        android:fillColor="#60A5FA"/>
+    <!-- 气泡尾巴 -->
+    <path
+        android:fillColor="#F7FFFFFF"
+        android:pathData="M46,67 L41,79 L55,67 Z"/>
+    <!-- 气泡主体 -->
+    <path
+        android:fillColor="#F7FFFFFF"
+        android:pathData="M46,41 L62,41 A10,10 0 0,1 72,51 L72,57 A10,10 0 0,1 62,67 L46,67 A10,10 0 0,1 36,57 L36,51 A10,10 0 0,1 46,41 Z"/>
+    <!-- 消息线 1 -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M47.8,46.5 L61.2,46.5 A1.8,1.8 0 0,1 63,48.3 L63,50.1 A1.8,1.8 0 0,1 61.2,51.9 L47.8,51.9 A1.8,1.8 0 0,1 46,50.1 L46,48.3 A1.8,1.8 0 0,1 47.8,46.5 Z"/>
+    <!-- 消息线 2 -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M47.8,54.2 L56.2,54.2 A1.8,1.8 0 0,1 58,56 L58,57.8 A1.8,1.8 0 0,1 56.2,59.6 L47.8,59.6 A1.8,1.8 0 0,1 46,57.8 L46,56 A1.8,1.8 0 0,1 47.8,54.2 Z"/>
+    <!-- 消息线 3 -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M47.8,61.9 L52.2,61.9 A1.8,1.8 0 0,1 54,63.7 L54,65.5 A1.8,1.8 0 0,1 52.2,67.3 L47.8,67.3 A1.8,1.8 0 0,1 46,65.5 L46,63.7 A1.8,1.8 0 0,1 47.8,61.9 Z"/>
 </vector>
