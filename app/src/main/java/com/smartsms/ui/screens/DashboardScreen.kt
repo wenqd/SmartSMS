@@ -1,23 +1,33 @@
 package com.smartsms.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,6 +37,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,6 +134,11 @@ fun DashboardScreen(
                         onStart = { viewModel.startService() },
                         onStop = { viewModel.stopService() }
                     )
+                }
+
+                // —— 能力简介：「这个 app 能干什么」——
+                item(key = "intro") {
+                    AppIntroCard()
                 }
 
                 // —— 实时命中 ——
@@ -396,6 +413,130 @@ private fun HeroTag(text: String) {
             fontWeight = FontWeight.SemiBold,
             color = Color.White
         )
+    }
+}
+
+// ==================== 能力简介卡（「这个 app 能干什么」，可折叠） ====================
+
+private data class IntroItem(val icon: ImageVector, val title: String, val desc: String)
+
+/** 简介卡：标语「关键词短信，秒级强提醒」+ 三个能力点。默认折叠成单行，点击展开 */
+@Composable
+private fun AppIntroCard() {
+    var expanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "chevron"
+    )
+    val items = listOf(
+        IntroItem(AppIcons.Target, "关键词监控", "自建规则，本地匹配新短信"),
+        IntroItem(AppIcons.Bolt, "秒级强提醒", "闪屏 / 悬浮 / 通知 / 静默"),
+        IntroItem(Icons.Default.Lock, "本地私密", "数据不出手机，无需联网")
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SurfaceGlass, RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFFE8ECF2), RoundedCornerShape(12.dp))
+            .shadow(4.dp, RoundedCornerShape(12.dp),
+                ambientColor = InkPrimary.copy(alpha = 0.05f),
+                spotColor = InkPrimary.copy(alpha = 0.06f))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = { expanded = !expanded }
+            )
+            .padding(horizontal = 14.dp)
+            .padding(vertical = 12.dp)
+    ) {
+        // —— 折叠头：标语 + 箭头（始终可见）——
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "关键词短信，秒级强提醒",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.1.sp,
+                color = InkPrimary
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = if (expanded) "收起" else "展开",
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = chevronAngle },
+                tint = InkTertiary
+            )
+        }
+
+        // —— 展开区：副文案 + 能力点 ——
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(
+                animationSpec = tween(durationMillis = 220),
+                expandFrom = Alignment.Top
+            ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+            exit = shrinkVertically(
+                animationSpec = tween(durationMillis = 180),
+                shrinkTowards = Alignment.Top
+            ) + fadeOut(animationSpec = tween(durationMillis = 150))
+        ) {
+            Column {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "收到含关键词的短信时，第一时间用醒目方式提醒你",
+                    fontSize = 11.5.sp,
+                    color = InkSecondary
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                items.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(Color(0xFFEFF6FF), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = ElectricBlue,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.title,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = InkPrimary
+                            )
+                            Text(
+                                text = item.desc,
+                                fontSize = 11.sp,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(top = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
