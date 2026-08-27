@@ -6,48 +6,51 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smartsms.SmartSMSApp
 import com.smartsms.data.model.KeywordRule
 import com.smartsms.domain.model.AlertMode
-import com.smartsms.notification.AlertTrigger
 import com.smartsms.ui.components.AlertModeSelector
 import com.smartsms.ui.components.ConfirmationDialog
-import com.smartsms.ui.components.GlassCard
 import com.smartsms.ui.theme.BorderSoft
 import com.smartsms.ui.theme.ElectricBlue
 import com.smartsms.ui.theme.ElectricBlueMist
 import com.smartsms.ui.theme.InkPrimary
 import com.smartsms.ui.theme.InkSecondary
+import com.smartsms.ui.theme.InkTertiary
 import com.smartsms.ui.theme.StatusDanger
 import kotlinx.coroutines.launch
 
 /**
- * 频道编辑底部抽屉 —— 替代原来的全屏规则编辑器。
- * [ruleId] 为 null 表示新建频道，否则编辑已有频道。
+ * 规则编辑底部抽屉（设计稿 07）。
+ * [ruleId] 为 null 表示新建规则，否则编辑已有规则。
+ * 术语统一为「规则」；表单：规则名称 / 关键词 chips 输入 / 模式宫格（✓ 选中态）/ 取消+保存。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,7 +76,6 @@ fun RuleEditorSheet(
     var showNameError by remember { mutableStateOf(false) }
     var showKeywordsError by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var isTesting by remember { mutableStateOf(false) }
 
     // 加载既有规则
     LaunchedEffect(ruleId) {
@@ -92,15 +94,25 @@ fun RuleEditorSheet(
         }
     }
 
+    fun addCurrentKeyword() {
+        val trimmed = keywordInput.trim()
+        if (trimmed.isNotBlank() && trimmed !in keywords) {
+            keywords.add(trimmed)
+        }
+        keywordInput = ""
+        showKeywordsError = false
+    }
+
     fun processKeywordInput(input: String) {
         keywordInput = input
         if (input.endsWith(",")) {
-            val raw = input.dropLast(1).trim()
-            if (raw.isNotBlank() && raw !in keywords) {
-                keywords.add(raw)
-            }
-            keywordInput = ""
+            addCurrentKeyword()
         }
+    }
+
+    fun removeKeyword(index: Int) {
+        keywords.removeAt(index)
+        if (keywords.isEmpty()) showKeywordsError = true
     }
 
     Column(
@@ -108,53 +120,39 @@ fun RuleEditorSheet(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 24.dp)
+            .padding(bottom = 28.dp)
     ) {
-        // 拖拽指示器
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .width(40.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(BorderSoft.copy(alpha = 0.9f))
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 标题行
+        // —— 标题行：标题 + 关闭 ——
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isEditing) "编辑频道" else "新建频道",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = InkPrimary,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = if (isEditing) "修改监控关键词与提醒方式" else "设置新的关键词监控频道",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSecondary
+                    text = if (isEditing) "编辑规则" else "新建规则",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary
                 )
             }
-            if (isEditing) {
-                IconButton(onClick = { showDeleteConfirm = true }) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "删除频道",
-                        tint = StatusDanger
-                    )
-                }
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "关闭", tint = InkSecondary)
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFF1F4F8))
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "关闭",
+                    tint = InkSecondary,
+                    modifier = Modifier.size(13.dp)
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (!loaded) {
             Box(
@@ -170,177 +168,76 @@ fun RuleEditorSheet(
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // —— 频道名称 ——
-                GlassCard(contentPadding = PaddingValues(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = ElectricBlue
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "频道名称",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = InkPrimary
-                        )
+            // —— 规则名称 ——
+            FormLabel(label = "规则名称", required = true)
+            OutlinedTextField(
+                value = ruleName,
+                onValueChange = { ruleName = it; showNameError = false },
+                placeholder = { Text("例如：快递取件", fontSize = 13.5.sp, color = InkTertiary) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.sp, color = InkPrimary),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                isError = showNameError && ruleName.isBlank(),
+                supportingText = {
+                    if (showNameError && ruleName.isBlank()) {
+                        Text("请输入规则名称", color = MaterialTheme.colorScheme.error, fontSize = 11.5.sp)
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = ruleName,
-                        onValueChange = { ruleName = it; showNameError = false },
-                        label = { Text("输入频道名称") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        isError = showNameError && ruleName.isBlank(),
-                        supportingText = {
-                            if (showNameError && ruleName.isBlank()) {
-                                Text("请输入频道名称", color = MaterialTheme.colorScheme.error)
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                }
+                },
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ElectricBlue,
+                    unfocusedBorderColor = BorderSoft,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    errorContainerColor = Color.White
+                )
+            )
 
-                // —— 关键字 ——
-                GlassCard(contentPadding = PaddingValues(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = ElectricBlue
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "关键字",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = InkPrimary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = keywordInput,
-                        onValueChange = { processKeywordInput(it) },
-                        label = { Text("输入关键字，按逗号或 ✓ 添加") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            keyboardType = KeyboardType.Text
-                        ),
-                        trailingIcon = {
-                            if (keywordInput.isNotBlank()) {
-                                IconButton(onClick = {
-                                    val trimmed = keywordInput.trim()
-                                    if (trimmed.isNotBlank() && trimmed !in keywords) {
-                                        keywords.add(trimmed)
-                                        keywordInput = ""
-                                        showKeywordsError = false
-                                    }
-                                }) {
-                                    Icon(
-                                        Icons.Default.Done,
-                                        contentDescription = "添加关键字",
-                                        tint = ElectricBlue
-                                    )
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    if (keywords.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            keywords.forEachIndexed { index, keyword ->
-                                AnimatedVisibility(
-                                    visible = true,
-                                    enter = slideInVertically(animationSpec = tween(180)) { it / 2 } + fadeIn(),
-                                    exit = fadeOut()
-                                ) {
-                                    KeywordChip(label = keyword, onRemove = { keywords.removeAt(index) })
-                                }
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = "尚未添加关键字",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = InkSecondary.copy(alpha = 0.7f)
-                        )
-                    }
-                    if (showKeywordsError && keywords.isEmpty()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "请至少添加一个关键字",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
+            // —— 关键词 ——
+            Spacer(modifier = Modifier.height(18.dp))
+            FormLabel(label = "关键词", required = true, hint = "输入后回车添加 · 不区分大小写")
+            KeywordInputBox(
+                keywords = keywords,
+                input = keywordInput,
+                onInputChange = ::processKeywordInput,
+                onAdd = ::addCurrentKeyword,
+                onRemove = ::removeKeyword
+            )
+            if (showKeywordsError && keywords.isEmpty()) {
+                Text(
+                    text = "请至少添加一个关键词",
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+                )
+            }
 
-                // —— 提醒模式 ——
-                GlassCard(contentPadding = PaddingValues(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = ElectricBlue
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "提醒模式",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = InkPrimary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    AlertModeSelector(
-                        selectedMode = selectedAlertMode,
-                        onModeSelected = { selectedAlertMode = it }
-                    )
-                }
+            // —— 提醒方式 ——
+            Spacer(modifier = Modifier.height(18.dp))
+            FormLabel(label = "提醒方式")
+            AlertModeSelector(
+                selectedMode = selectedAlertMode,
+                onModeSelected = { selectedAlertMode = it }
+            )
 
-                // —— 测试提醒 ——
+            // —— 操作 ——
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedButton(
-                    onClick = {
-                        isTesting = true
-                        val testBody = keywords.joinToString(" ") { "测试关键字：$it" }
-                        AlertTrigger.dispatch(
-                            context,
-                            selectedAlertMode,
-                            ruleName.ifBlank { "测试频道" },
-                            keywords.toList(),
-                            testBody,
-                            "138****1234"
-                        )
-                        isTesting = false
-                    },
+                    onClick = onClose,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    enabled = !isTesting && keywords.isNotEmpty()
+                        .weight(1f)
+                        .height(46.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, BorderSoft),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = InkSecondary)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("测试提醒", fontWeight = FontWeight.Medium)
+                    Text("取消", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
-
-                // —— 保存 ——
                 Button(
                     onClick = {
                         var hasError = false
@@ -373,17 +270,38 @@ fun RuleEditorSheet(
                         }
                     },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ElectricBlue
-                    )
+                        .weight(1.6f)
+                        .height(46.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue)
                 ) {
                     Text(
-                        text = if (isEditing) "保存修改" else "创建频道",
+                        text = if (isEditing) "保存修改" else "保存规则",
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
+                        color = Color.White
+                    )
+                }
+            }
+
+            // —— 编辑态：删除规则 ——
+            if (isEditing) {
+                TextButton(
+                    onClick = { showDeleteConfirm = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = StatusDanger,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "删除规则",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StatusDanger
                     )
                 }
             }
@@ -393,8 +311,8 @@ fun RuleEditorSheet(
     // 删除确认
     if (showDeleteConfirm) {
         ConfirmationDialog(
-            title = "删除频道",
-            message = "确定要删除「${loadedRule?.name ?: "此频道"}」吗？此操作不可撤销。",
+            title = "删除规则",
+            message = "确定要删除「${loadedRule?.name ?: "此规则"}」吗？此操作不可撤销。",
             onConfirm = {
                 scope.launch {
                     loadedRule?.let { repository.deleteRule(it) }
@@ -407,37 +325,148 @@ fun RuleEditorSheet(
     }
 }
 
+// ==================== 表单组件 ====================
+
 @Composable
-private fun KeywordChip(
-    label: String,
-    onRemove: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = ElectricBlueMist
+private fun FormLabel(label: String, required: Boolean = false, hint: String = "") {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = InkSecondary
+        )
+        if (required) {
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = ElectricBlue,
-                fontWeight = FontWeight.Medium
+                text = " *",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = StatusDanger
             )
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.size(18.dp)
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "移除",
-                    tint = ElectricBlue.copy(alpha = 0.7f),
-                    modifier = Modifier.size(14.dp)
-                )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        if (hint.isNotBlank()) {
+            Text(
+                text = hint,
+                fontSize = 10.5.sp,
+                color = InkTertiary
+            )
+        }
+    }
+}
+
+/** 关键词输入框（设计稿 kwbox）：1.5px 描边 + 聚焦光晕，内嵌 chips 与自由输入 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeywordInputBox(
+    keywords: List<String>,
+    input: String,
+    onInputChange: (String) -> Unit,
+    onAdd: () -> Unit,
+    onRemove: (Int) -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (focused) 4.dp else 0.dp,
+                shape = RoundedCornerShape(10.dp),
+                spotColor = ElectricBlue.copy(alpha = if (focused) 0.22f else 0f),
+                ambientColor = ElectricBlue.copy(alpha = if (focused) 0.1f else 0f)
+            )
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White)
+            .border(
+                width = 1.5.dp,
+                color = if (focused) ElectricBlue else BorderSoft,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .padding(8.dp)
+    ) {
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            keywords.forEachIndexed { index, keyword ->
+                AnimatedVisibility(
+                    visible = true,
+                    enter = slideInVertically(animationSpec = tween(180)) { it / 2 } + fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    KeywordBox(label = keyword, onRemove = { onRemove(index) })
+                }
             }
+            BasicTextField(
+                value = input,
+                onValueChange = onInputChange,
+                modifier = Modifier
+                    .widthIn(min = 70.dp)
+                    .height(26.dp),
+                textStyle = TextStyle(fontSize = 13.sp, color = InkPrimary),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(ElectricBlue),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    keyboardType = KeyboardType.Text,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { onAdd() }),
+                singleLine = true,
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (input.isBlank() && keywords.isEmpty()) {
+                            Text(
+                                text = "输入关键词…",
+                                fontSize = 13.sp,
+                                color = InkTertiary,
+                                modifier = Modifier.align(Alignment.CenterStart)
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeywordBox(label: String, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(ElectricBlueMist)
+            .padding(start = 9.dp, top = 4.dp, bottom = 4.dp, end = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ElectricBlue
+        )
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "移除",
+                tint = ElectricBlue,
+                modifier = Modifier.size(10.dp)
+            )
         }
     }
 }

@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** 历史项：告警记录 + 所属频道名（频道被删后显示占位） */
+/** 历史项：告警记录 + 所属规则名（规则被删后显示占位） */
 data class HistoryItem(
     val alert: AlertHistory,
     val ruleName: String?
@@ -39,6 +39,12 @@ class AlertHistoryViewModel(private val repository: SmartSMSRepository) : ViewMo
     fun unDismissAlert(id: Long) {
         viewModelScope.launch {
             repository.unDismissAlert(id)
+        }
+    }
+
+    fun deleteAlert(id: Long) {
+        viewModelScope.launch {
+            repository.deleteAlert(id)
         }
     }
 

@@ -5,14 +5,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,8 +26,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.smartsms.ui.components.AppIcons
 import com.smartsms.ui.navigation.Screen
 import com.smartsms.ui.navigation.SmartSMSNavGraph
 import com.smartsms.ui.navigation.navigateToTab
@@ -35,6 +39,7 @@ import com.smartsms.ui.theme.ElectricBlueDark
 import com.smartsms.ui.theme.ElectricBlueMist
 import com.smartsms.ui.theme.InkPrimary
 import com.smartsms.ui.theme.InkSecondary
+import com.smartsms.ui.theme.InkTertiary
 import com.smartsms.ui.theme.SurfaceGlass
 import com.smartsms.util.PermissionHelper
 
@@ -54,7 +59,7 @@ fun HomeScreen(
     }
 }
 
-// ==================== 底部导航容器 ====================
+// ==================== 底部导航（设计稿：左侧品牌位 + 3 Tab + 激活小圆点） ====================
 
 private data class TabItem(val route: String, val label: String, val icon: ImageVector)
 
@@ -65,32 +70,38 @@ fun MainTabs() {
     val currentRoute = backStackEntry?.destination?.route
 
     val tabs = listOf(
-        TabItem(Screen.Dashboard.route, "监控台", Icons.Default.Notifications),
-        TabItem(Screen.History.route, "记录", Icons.AutoMirrored.Filled.List),
+        TabItem(Screen.Dashboard.route, "监控台", Icons.Default.Home),
+        TabItem(Screen.History.route, "记录", AppIcons.Clock),
         TabItem(Screen.Settings.route, "设置", Icons.Default.Settings)
     )
 
     Scaffold(
         containerColor = BackgroundMist,
         bottomBar = {
-            NavigationBar(
-                containerColor = SurfaceGlass,
-                tonalElevation = 0.dp
+            Surface(
+                color = SurfaceGlass,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8ECF2)),
+                shadowElevation = 0.dp
             ) {
-                tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentRoute == tab.route,
-                        onClick = { navController.navigateToTab(tab.route) },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ElectricBlue,
-                            selectedTextColor = ElectricBlue,
-                            indicatorColor = ElectricBlueMist,
-                            unselectedIconColor = InkSecondary,
-                            unselectedTextColor = InkSecondary
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 10.dp)
+                        .padding(top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BrandChip()
+                    Spacer(modifier = Modifier.width(2.dp))
+                    tabs.forEach { tab ->
+                        NavTab(
+                            label = tab.label,
+                            icon = tab.icon,
+                            selected = currentRoute == tab.route,
+                            onClick = { navController.navigateToTab(tab.route) },
+                            modifier = Modifier.weight(1f)
                         )
-                    )
+                    }
                 }
             }
         }
@@ -98,6 +109,74 @@ fun MainTabs() {
         SmartSMSNavGraph(
             navController = navController,
             modifier = Modifier.padding(paddingValues)
+        )
+    }
+}
+
+@Composable
+private fun BrandChip() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF1D4ED8), ElectricBlue))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "S",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
+            )
+        }
+        Text(
+            text = "SmartSMS",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.2.sp,
+            color = InkPrimary
+        )
+    }
+}
+
+@Composable
+private fun NavTab(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(top = 4.dp, bottom = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) ElectricBlue else InkTertiary,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) ElectricBlue else InkTertiary
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(3.dp)
+                .clip(CircleShape)
+                .background(if (selected) ElectricBlue else Color.Transparent)
         )
     }
 }
@@ -123,17 +202,17 @@ private fun PermissionWizard(onRequestPermissions: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(92.dp)
-                .clip(RoundedCornerShape(30.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(
-                    Brush.linearGradient(listOf(ElectricBlue, ElectricBlueDark))
+                    Brush.linearGradient(listOf(Color(0xFF1D4ED8), ElectricBlue))
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.List,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(42.dp)
+            Text(
+                text = "S",
+                fontSize = 44.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
             )
         }
 
@@ -156,7 +235,7 @@ private fun PermissionWizard(onRequestPermissions: () -> Unit) {
         PermissionItem(
             icon = Icons.Default.Lock,
             title = "短信权限",
-            description = "读取新短信以匹配关键字，监控过程完全在本地完成",
+            description = "读取新短信以匹配关键词，监控过程完全在本地完成",
             granted = hasSms
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -174,7 +253,7 @@ private fun PermissionWizard(onRequestPermissions: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue)
         ) {
             Text("一键授权并开始监控", fontWeight = FontWeight.Bold)
@@ -205,7 +284,7 @@ private fun PermissionItem(
     )
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(12.dp),
         color = SurfaceGlass.copy(alpha = 0.75f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
@@ -221,7 +300,7 @@ private fun PermissionItem(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(ElectricBlue.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -237,7 +316,7 @@ private fun PermissionItem(
                 Icon(
                     Icons.Default.CheckCircle,
                     contentDescription = "已授权",
-                    tint = androidx.compose.ui.graphics.Color(0xFF10B981),
+                    tint = Color(0xFF10B981),
                     modifier = Modifier.size(22.dp)
                 )
             }

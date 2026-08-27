@@ -1,12 +1,9 @@
 package com.smartsms.ui.screens
 
 import android.content.Context
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -16,25 +13,28 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smartsms.ui.theme.FlashAlertGradient1
 import com.smartsms.ui.theme.FlashAlertGradient2
-import com.smartsms.ui.theme.FloatingAlertGradient1
-import com.smartsms.ui.theme.FloatingAlertGradient2
-import com.smartsms.ui.theme.PrimaryVivid
 import com.smartsms.ui.theme.SmartSMSTheme
-import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.*
+import com.smartsms.util.maskPhone
 
 class FullScreenAlertActivity : ComponentActivity() {
 
@@ -88,6 +88,32 @@ class FullScreenAlertActivity : ComponentActivity() {
         Log.d("FullScreenAlertActivity", "onStart called")
         playAlarmSound()
         vibrateDevice()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Log.d("FullScreenAlertActivity", "onPause isFlash=$isFlashMode")
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Log.d("FullScreenAlertActivity", "onStop isFlash=$isFlashMode")
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        Log.d("FullScreenAlertActivity", "onUserLeaveHint（用户离开，可能被外部事件推出）")
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Log.d("FullScreenAlertActivity", "onWindowFocusChanged hasFocus=$hasFocus isFlash=$isFlashMode")
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d("FullScreenAlertActivity", "onDestroy isFlash=$isFlashMode")
+        stopAlarmSound()
     }
 
     private fun playAlarmSound() {
@@ -177,11 +203,6 @@ class FullScreenAlertActivity : ComponentActivity() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        stopAlarmSound()
-    }
-
     override fun onResume() {
         super.onResume()
         if (isFlashMode) {
@@ -190,15 +211,16 @@ class FullScreenAlertActivity : ComponentActivity() {
     }
 }
 
+/**
+ * 全屏告警（设计稿 08）：深红警示 · 不随浅色主题。
+ * FLASH 模式下背景色交替闪烁；FLOATING 为静态深红渐变。
+ */
 @Composable
 fun FullScreenAlertContent(
     alertData: FullScreenAlertActivity.AlertData,
     isFlashMode: Boolean,
     onDismiss: () -> Unit
 ) {
-    val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-    val currentTime = remember { timeFormat.format(Date()) }
-
     val infiniteTransition = rememberInfiniteTransition(label = "flash")
     val flashProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -210,109 +232,167 @@ fun FullScreenAlertContent(
         label = "flash"
     )
 
-    val color1 = if (isFlashMode && flashProgress > 0.5f) FlashAlertGradient1 else FlashAlertGradient2
-    val color2 = if (isFlashMode && flashProgress > 0.5f) FlashAlertGradient2 else FlashAlertGradient1
+    // 顶部径向深红渐变（#7F1D1D → #B91C1C → #991B1B）；FLASH 时整体明度交替
+    val mid = if (isFlashMode && flashProgress > 0.5f) FlashAlertGradient1 else FlashAlertGradient2
+    val gradient = listOf(FlashAlertGradient1, mid, Color(0xFF991B1B))
 
-    val gradientColors = if (isFlashMode) {
-        listOf(color1, color2)
-    } else {
-        listOf(FloatingAlertGradient1, FloatingAlertGradient2)
-    }
+    val keywords = alertData.matchedKeywords
+        .split(",").map { it.trim() }.filter { it.isNotBlank() }.take(3)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(colors = gradientColors)
-            ),
-        contentAlignment = Alignment.Center
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = gradient,
+                        center = Offset(size.width * 0.5f, size.height * 0.08f),
+                        radius = size.height * 1.1f
+                    )
+                )
+            }
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .fillMaxSize()
+                .padding(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 30.dp)
         ) {
-            if (isFlashMode) {
+            // —— 顶部：图标 + 标题 ——
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp)
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "!!!",
-                    style = MaterialTheme.typography.displayLarge,
+                    text = "关注短信已到达",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.3.sp,
                     color = Color.White,
-                    fontWeight = FontWeight.Black
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = buildString {
+                        append("规则「${alertData.ruleName.ifBlank { "未知" }}」")
+                        alertData.sender?.takeIf { it.isNotBlank() }?.let {
+                            append(" · 来自 ${maskPhone(it)}")
+                        }
+                    },
+                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "关键字匹配提醒",
-                style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White.copy(alpha = 0.15f),
-                shape = MaterialTheme.shapes.large
+            // —— 短信卡片 ——
+            Spacer(modifier = Modifier.height(22.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x38000000))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+                    .padding(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "规则: ${alertData.ruleName}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "匹配关键字: ${alertData.matchedKeywords}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                    alertData.sender?.let { sender ->
-                        Text(
-                            text = "发送方: $sender",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
+                Text(
+                    text = alertData.smsBody,
+                    fontSize = 15.sp,
+                    lineHeight = 26.sp,
+                    color = Color.White
+                )
+                if (keywords.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        keywords.forEach { kw ->
+                            Text(
+                                text = "#$kw",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .background(
+                                        Color.White.copy(alpha = 0.16f),
+                                        RoundedCornerShape(7.dp)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.3f),
+                                        RoundedCornerShape(7.dp)
+                                    )
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
                     }
-                    Text(
-                        text = "内容: ${alertData.smsBody.take(200)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
-                    Text(
-                        text = "时间: $currentTime",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.7f)
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White
-                )
+            // —— 操作 ——
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "关闭提醒",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PrimaryVivid,
-                    fontWeight = FontWeight.Bold
-                )
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.5.dp,
+                        Color.White.copy(alpha = 0.35f)
+                    )
+                ) {
+                    Text("标记已处理", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFFB91C1C)
+                    )
+                ) {
+                    Text("立即查看", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "SmartSMS · 强提醒",
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

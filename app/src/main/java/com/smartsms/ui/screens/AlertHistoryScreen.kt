@@ -1,357 +1,449 @@
 package com.smartsms.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.smartsms.SmartSMSApp
+import com.smartsms.data.model.AlertHistory
+import com.smartsms.ui.components.AppIcons
 import com.smartsms.ui.components.ConfirmationDialog
-import com.smartsms.ui.components.GlassCard
+import com.smartsms.ui.components.Dot
+import com.smartsms.ui.components.SmsDetailDialog
+import com.smartsms.ui.components.SoftActionButton
 import com.smartsms.ui.theme.BackgroundMist
+import com.smartsms.ui.theme.DotInactive
 import com.smartsms.ui.theme.ElectricBlue
-import com.smartsms.ui.theme.ElectricBlueLight
 import com.smartsms.ui.theme.InkPrimary
 import com.smartsms.ui.theme.InkSecondary
+import com.smartsms.ui.theme.InkTertiary
+import com.smartsms.ui.theme.NeutralGray
 import com.smartsms.ui.theme.StatusSuccess
+import com.smartsms.ui.theme.SurfaceGlass
 import com.smartsms.ui.viewmodel.AlertHistoryViewModel
 import com.smartsms.ui.viewmodel.AlertHistoryViewModelFactory
 import com.smartsms.ui.viewmodel.HistoryItem
-import java.text.SimpleDateFormat
-import java.util.*
+import com.smartsms.util.formatTimeHM
+import com.smartsms.util.maskPhone
+import java.util.Calendar
 
-enum class AlertFilter {
-    All, Unprocessed, Dismissed
+private enum class RecordFilter(val label: String) {
+    ALL("全部"), PENDING("未处理"), DONE("已处理")
 }
 
-/** 提醒记录页：按日期分组的命中历史，支持筛选与已处理/撤销 */
+/**
+ * 提醒记录（设计稿 05）：
+ * 头部统计 + 筛选 chips（带计数）→ 日期分组卡片（今天/昨天/更早）；
+ * 每条支持标记已处理 ✓ / 翻回未处理 ↺ / 单条删除 🗑；点击弹短信全文层。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertHistoryScreen(
     viewModel: AlertHistoryViewModel = viewModel(
         factory = AlertHistoryViewModelFactory(
-            (LocalContext.current.applicationContext as SmartSMSApp).repository
+            repository = (LocalContext.current.applicationContext as SmartSMSApp).repository
         )
     )
 ) {
-    val history by viewModel.items.collectAsState()
-    var filter by remember { mutableStateOf(AlertFilter.All) }
-    var showClearConfirm by remember { mutableStateOf(false) }
+    val items by viewModel.items.collectAsState()
+    var filter by remember { mutableStateOf(RecordFilter.ALL) }
+    var detailItem by remember { mutableStateOf<HistoryItem?>(null) }
+    var deleteItem by remember { mutableStateOf<HistoryItem?>(null) }
+    var showClearAll by remember { mutableStateOf(false) }
 
-    val filtered = history.filter { item ->
-        when (filter) {
-            AlertFilter.All -> true
-            AlertFilter.Unprocessed -> !item.alert.dismissed
-            AlertFilter.Dismissed -> item.alert.dismissed
-        }
+    val total = items.size
+    val pendingCount = items.count { !it.alert.dismissed }
+
+    val filtered = when (filter) {
+        RecordFilter.ALL -> items
+        RecordFilter.PENDING -> items.filter { !it.alert.dismissed }
+        RecordFilter.DONE -> items.filter { it.alert.dismissed }
     }
+    val grouped = remember(filtered) { groupRecords(filtered) }
 
-    val grouped = remember(filtered) { groupAlertsByDate(filtered) }
-    val unprocessedCount = history.count { !it.alert.dismissed }
-
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundMist)
     ) {
-        // —— 顶部标题 ——
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 8.dp)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "记录",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = InkPrimary,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = if (history.isEmpty()) "暂无提醒记录"
-                        else "共 ${history.size} 条 · 未处理 $unprocessedCount 条",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
-                    )
-                }
-                if (history.isNotEmpty()) {
-                    IconButton(onClick = { showClearConfirm = true }) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = "清空历史",
-                            tint = InkSecondary
-                        )
-                    }
-                }
-            }
-        }
-
-        // —— 筛选 ——
-        if (history.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = filter == AlertFilter.All,
-                    onClick = { filter = AlertFilter.All },
-                    label = { Text("全部") },
-                    colors = chipColors()
-                )
-                FilterChip(
-                    selected = filter == AlertFilter.Unprocessed,
-                    onClick = { filter = AlertFilter.Unprocessed },
-                    label = { Text("未处理") },
-                    colors = chipColors()
-                )
-                FilterChip(
-                    selected = filter == AlertFilter.Dismissed,
-                    onClick = { filter = AlertFilter.Dismissed },
-                    label = { Text("已处理") },
-                    colors = chipColors()
-                )
-            }
-        }
-
-        if (history.isEmpty()) {
-            // 空态
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 64.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "📭", fontSize = 44.sp)
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "暂无提醒记录",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = InkPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "匹配到关键字的短信将自动记录在这里",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSecondary,
-                    textAlign = TextAlign.Center
-                )
-            }
-        } else if (filtered.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 64.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = when (filter) {
-                        AlertFilter.Unprocessed -> "没有未处理的提醒"
-                        AlertFilter.Dismissed -> "没有已处理的提醒"
-                        else -> "暂无提醒"
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = InkSecondary
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                grouped.forEach { group ->
-                    val (dateLabel, items) = group
-                    item(key = "header_$dateLabel") {
-                        DateHeader(text = dateLabel)
-                    }
-                    items(items, key = { it.alert.id }) { item ->
-                        HistoryCard(
-                            item = item,
-                            onDismiss = { viewModel.dismissAlert(item.alert.id) },
-                            onUnDismiss = { viewModel.unDismissAlert(item.alert.id) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // —— 清空确认 ——
-    if (showClearConfirm) {
-        ConfirmationDialog(
-            title = "清空历史",
-            message = "确定要清空所有 ${history.size} 条提醒记录吗？此操作不可撤销。",
-            onConfirm = {
-                viewModel.clearAllAlerts()
-                showClearConfirm = false
-            },
-            onDismiss = { showClearConfirm = false }
-        )
-    }
-}
-
-@Composable
-private fun chipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = ElectricBlue.copy(alpha = 0.12f),
-    selectedLabelColor = ElectricBlue
-)
-
-@Composable
-private fun DateHeader(text: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = InkSecondary
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(InkSecondary.copy(alpha = 0.15f))
-        )
-    }
-}
-
-@Composable
-private fun HistoryCard(
-    item: HistoryItem,
-    onDismiss: () -> Unit,
-    onUnDismiss: () -> Unit
-) {
-    val alert = item.alert
-    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    val formattedTime = remember(alert.matchTime) { timeFormat.format(Date(alert.matchTime)) }
-    val sender = maskSender(alert.senderNumber)
-
-    GlassCard(contentPadding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (alert.dismissed) InkSecondary.copy(alpha = 0.35f)
-                        else StatusSuccess
-                    )
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            // —— 页头 ——
+            item(key = "header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = item.ruleName ?: "已删除频道",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = InkPrimary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = formattedTime,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkSecondary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = ElectricBlueLight.copy(alpha = 0.35f)
-                    ) {
+                    Column {
                         Text(
-                            text = alert.matchedKeywords,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ElectricBlue,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "记录",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = "共 $total 条 · 未处理 $pendingCount 条",
+                            fontSize = 11.5.sp,
+                            color = InkTertiary,
+                            modifier = Modifier.padding(top = 3.dp)
                         )
                     }
-                    if (alert.dismissed) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(7.dp),
-                            color = InkSecondary.copy(alpha = 0.1f)
-                        ) {
-                            Text(
-                                text = "已处理",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkSecondary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(NeutralGray)
+                            .clickable {
+                                filter = when (filter) {
+                                    RecordFilter.ALL -> RecordFilter.PENDING
+                                    RecordFilter.PENDING -> RecordFilter.DONE
+                                    RecordFilter.DONE -> RecordFilter.ALL
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            AppIcons.Filter,
+                            contentDescription = "切换筛选",
+                            tint = InkSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 }
+            }
 
-                if (sender.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "来自 $sender",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
+            // —— 筛选 chips ——
+            if (total > 0) {
+                item(key = "filters") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        FilterChip(
+                            label = "全部",
+                            selected = filter == RecordFilter.ALL,
+                            count = total,
+                            onClick = { filter = RecordFilter.ALL }
+                        )
+                        FilterChip(
+                            label = "未处理",
+                            selected = filter == RecordFilter.PENDING,
+                            count = pendingCount,
+                            onClick = { filter = RecordFilter.PENDING }
+                        )
+                        FilterChip(
+                            label = "已处理",
+                            selected = filter == RecordFilter.DONE,
+                            count = total - pendingCount,
+                            onClick = { filter = RecordFilter.DONE }
+                        )
+                    }
+                }
+            }
+
+            if (grouped.isEmpty()) {
+                item(key = "empty") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 56.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(text = "🗂", fontSize = 34.sp)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "暂无记录",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "命中关键词的短信会出现在这里",
+                            fontSize = 12.sp,
+                            color = InkSecondary
+                        )
+                    }
+                }
+            }
+
+            grouped.forEach { (label, records) ->
+                item(key = "group_$label") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkSecondary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(1.dp)
+                                .background(Color(0xFFEFF2F6))
+                        )
+                    }
+                }
+                items(records, key = { "r_${it.alert.id}" }) { record ->
+                    HistoryRecordCard(
+                        record = record,
+                        onOpen = { detailItem = record },
+                        onToggleDone = {
+                            if (record.alert.dismissed) {
+                                viewModel.unDismissAlert(record.alert.id)
+                            } else {
+                                viewModel.dismissAlert(record.alert.id)
+                            }
+                        },
+                        onDelete = { deleteItem = record }
                     )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = alert.smsBody,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (total > 0) {
+                item(key = "clear_all") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp)
+                            .clickable { showClearAll = true },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = null,
+                            tint = InkTertiary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "清除全部",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = InkTertiary
+                        )
+                    }
+                }
+            }
+        }
+    }
 
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = if (alert.dismissed) onUnDismiss else onDismiss,
-                    modifier = Modifier.align(Alignment.End),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+    // —— 全文弹层 ——
+    detailItem?.let { item ->
+        SmsDetailDialog(
+            alert = item.alert,
+            ruleName = item.ruleName,
+            onMarkDone = { id -> viewModel.dismissAlert(id) },
+            onDismiss = { detailItem = null }
+        )
+    }
+
+    // —— 单条删除确认 ——
+    deleteItem?.let { item ->
+        ConfirmationDialog(
+            title = "删除记录",
+            message = "确定要删除这条「${item.ruleName ?: "未知规则"}」的提醒记录吗？删除后不可恢复。",
+            onConfirm = {
+                viewModel.deleteAlert(item.alert.id)
+                deleteItem = null
+            },
+            onDismiss = { deleteItem = null }
+        )
+    }
+
+    // —— 清除全部确认 ——
+    if (showClearAll) {
+        ConfirmationDialog(
+            title = "清除全部记录",
+            message = "将删除全部 $total 条记录，需二次确认，删除后不可恢复。",
+            onConfirm = {
+                viewModel.clearAllAlerts()
+                showClearAll = false
+            },
+            onDismiss = { showClearAll = false }
+        )
+    }
+}
+
+// ==================== 筛选 chip ====================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterChip(
+    label: String,
+    selected: Boolean,
+    count: Int,
+    onClick: () -> Unit
+) {
+    val text = if (label == "全部") label else "$label $count"
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) ElectricBlue else SurfaceGlass,
+        onClick = onClick,
+        border = if (!selected) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8ECF2)) else null
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color.White else InkSecondary,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            maxLines = 1
+        )
+    }
+}
+
+// ==================== 记录卡 ====================
+
+@Composable
+private fun HistoryRecordCard(
+    record: HistoryItem,
+    onOpen: () -> Unit,
+    onToggleDone: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val alert = record.alert
+    val dismissed = alert.dismissed
+    val keywords = alert.matchedKeywords
+        .split(",").map { it.trim() }.filter { it.isNotBlank() }
+        .take(2)
+    val titleColor = if (dismissed) InkSecondary else InkPrimary
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = if (dismissed) 0.72f else 1f }
+            .background(SurfaceGlass, RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFFE8ECF2), RoundedCornerShape(12.dp))
+            .clickable(onClick = onOpen)
+            .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Dot(color = if (dismissed) DotInactive else StatusSuccess, size = 7)
+            Text(
+                text = record.ruleName ?: "已删除规则",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            keywords.forEach { kw ->
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (dismissed) NeutralGray else Color(0xFFEFF6FF),
+                            RoundedCornerShape(6.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (alert.dismissed) "标记为未处理" else "标记为已处理",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (alert.dismissed) InkSecondary else ElectricBlue,
-                        fontWeight = FontWeight.Medium
+                        text = "#$kw",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (dismissed) InkSecondary else ElectricBlue,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = formatTimeHM(alert.matchTime),
+                fontSize = 10.5.sp,
+                color = InkTertiary
+            )
+        }
+
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = alert.smsBody,
+            fontSize = 12.sp,
+            color = InkSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "来自 ${maskPhone(alert.senderNumber)}",
+                fontSize = 10.5.sp,
+                color = InkTertiary
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (dismissed) {
+                    SoftActionButton(
+                        text = "未处理",
+                        onClick = onToggleDone,
+                        icon = Icons.Default.Refresh,
+                        textColor = InkSecondary,
+                        bg = NeutralGray
+                    )
+                } else {
+                    SoftActionButton(
+                        text = "已处理",
+                        onClick = onToggleDone,
+                        icon = Icons.Default.CheckCircle,
+                        textColor = ElectricBlue,
+                        bg = Color(0xFFEFF6FF)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable(onClick = onDelete),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "删除",
+                        tint = InkTertiary,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
@@ -359,47 +451,25 @@ private fun HistoryCard(
     }
 }
 
-private fun maskSender(sender: String?): String {
-    if (sender.isNullOrBlank()) return ""
-    return if (sender.length > 7) {
-        "${sender.take(3)}****${sender.takeLast(4)}"
-    } else if (sender.length > 4) {
-        "${sender.take(2)}****${sender.takeLast(2)}"
-    } else {
-        sender
+// ==================== 日期分组 ====================
+
+private fun groupRecords(items: List<HistoryItem>): List<Pair<String, List<HistoryItem>>> {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
     }
-}
+    val todayStart = cal.timeInMillis
+    cal.add(Calendar.DAY_OF_YEAR, -1)
+    val yesterdayStart = cal.timeInMillis
 
-private data class AlertDateGroup(val label: String, val alerts: List<HistoryItem>)
-
-private fun groupAlertsByDate(items: List<HistoryItem>): List<AlertDateGroup> {
-    val today = Calendar.getInstance()
-    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -1) }
-
-    fun formatDate(time: Long): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = time }
-        return if (cal.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-            cal.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
-            "今天"
-        } else if (cal.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
-            cal.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR)) {
-            "昨天"
-        } else {
-            SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(time))
-        }
-    }
-
-    val grouped = mutableMapOf<String, MutableList<HistoryItem>>()
-    items.forEach { item ->
-        val label = formatDate(item.alert.matchTime)
-        grouped.getOrPut(label) { mutableListOf() }.add(item)
-    }
-
-    val order = listOf("今天", "昨天")
-    return grouped.entries
-        .sortedBy { entry ->
-            val index = order.indexOf(entry.key)
-            if (index >= 0) index else 100 + entry.key.length
-        }
-        .map { AlertDateGroup(it.key, it.value) }
+    return listOfNotNull(
+        items.filter { it.alert.matchTime >= todayStart }
+            .takeIf { it.isNotEmpty() }?.let { "今天" to it },
+        items.filter { it.alert.matchTime in yesterdayStart until todayStart }
+            .takeIf { it.isNotEmpty() }?.let { "昨天" to it },
+        items.filter { it.alert.matchTime < yesterdayStart }
+            .takeIf { it.isNotEmpty() }?.let { "更早" to it }
+    )
 }

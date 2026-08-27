@@ -27,7 +27,9 @@ fun SmartSMSNavGraph(
         modifier = modifier
     ) {
         composable(Screen.Dashboard.route) {
-            DashboardScreen()
+            DashboardScreen(
+                onOpenHistory = { navController.navigateToTab(Screen.History.route) }
+            )
         }
         composable(Screen.History.route) {
             AlertHistoryScreen()

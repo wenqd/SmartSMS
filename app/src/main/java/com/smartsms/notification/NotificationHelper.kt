@@ -26,10 +26,10 @@ object NotificationHelper {
 
         val alertChannel = NotificationChannel(
             Constants.NOTIFICATION_CHANNEL_ALERT,
-            "关键字提醒",
+            "关键词提醒",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "匹配到关键字时的强提醒通知"
+            description = "匹配到关键词时的强提醒通知"
             enableVibration(true)
             enableLights(true)
         }
@@ -41,7 +41,7 @@ object NotificationHelper {
     fun buildPersistentNotification(context: Context): Notification {
         return NotificationCompat.Builder(context, Constants.NOTIFICATION_CHANNEL_MONITORING)
             .setContentTitle(context.getString(R.string.monitoring_active))
-            .setContentText("正在监控短信中的关键字")
+            .setContentText("正在监控短信中的关键词")
             .setSmallIcon(R.drawable.ic_sms)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

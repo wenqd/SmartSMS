@@ -41,7 +41,11 @@ class SmartSMSRepository(
 
     suspend fun deleteOldAlerts(cutoffTime: Long) = alertHistoryDao.deleteOldAlerts(cutoffTime)
 
+    suspend fun deleteAlert(id: Long) = alertHistoryDao.deleteAlertById(id)
+
     suspend fun deleteAllAlerts() = alertHistoryDao.deleteAllAlerts()
+
+    fun getTodayAlertCount(startOfDay: Long): Flow<Int> = alertHistoryDao.getTodayAlertCount(startOfDay)
 
     /**
      * 按设置的历史保留天数清理过期记录。"0" 表示永久保留，不清理。

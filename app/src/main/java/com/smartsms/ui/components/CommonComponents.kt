@@ -1,15 +1,13 @@
 package com.smartsms.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,34 +16,40 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.smartsms.ui.theme.ElectricBlue
+import com.smartsms.ui.theme.BorderSoft
 import com.smartsms.ui.theme.InkPrimary
 import com.smartsms.ui.theme.SurfaceGlass
 
-/** 浅色玻璃拟态卡片：半透明白 + 高光描边 + 柔和投影 */
+// ==================== 尺寸常量（v3 精修令牌） ====================
+val RadiusCard = 14.dp      // 主卡片
+val RadiusField = 10.dp     // 按钮/输入框
+val RadiusTag = 8.dp        // chip/词条
+val RadiusIconBox = 10.dp   // 方形图标容器
+val ScreenPadding = 16.dp   // 页面左右
+val CardInnerPadding = 14.dp
+
+/** 卡片：纯白 + 1px 描边 + 轻投影（v3） */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    shape: Shape = RoundedCornerShape(RadiusCard),
+    contentPadding: PaddingValues = PaddingValues(CardInnerPadding),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val baseModifier = modifier
         .shadow(
-            elevation = 10.dp,
+            elevation = 4.dp,
             shape = shape,
-            ambientColor = InkPrimary.copy(alpha = 0.10f),
-            spotColor = InkPrimary.copy(alpha = 0.14f)
+            ambientColor = InkPrimary.copy(alpha = 0.05f),
+            spotColor = InkPrimary.copy(alpha = 0.06f)
         )
         .clip(shape)
-        .background(SurfaceGlass.copy(alpha = 0.78f))
+        .background(SurfaceGlass)
         .border(
             width = 1.dp,
-            color = Color.White.copy(alpha = 0.9f),
+            color = BorderSoft,
             shape = shape
         )
 
@@ -61,122 +65,107 @@ fun GlassCard(
     )
 }
 
+/** 分组设置卡片：外圈统一圆角，行间细分隔线 */
 @Composable
-fun SectionTitle(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun EmptyState(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier
+fun GroupCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(RadiusCard),
+    content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .shadow(
+                elevation = 4.dp,
+                shape = shape,
+                ambientColor = InkPrimary.copy(alpha = 0.05f),
+                spotColor = InkPrimary.copy(alpha = 0.06f)
+            )
+            .clip(shape)
+            .background(SurfaceGlass)
+            .border(width = 1.dp, color = BorderSoft, shape = shape),
+        content = content
+    )
+}
+
+/** 方形图标块：圆角方块 + 浅色底 + 线条图标（设计稿 ic-*） */
+@Composable
+fun IconBadge(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    bg: Color = Color(0xFFEFF6FF),
+    tint: Color = Color(0xFF3B82F6),
+    size: Int = 36,
+    iconSize: Int = 17
+) {
+    Box(
+        modifier = modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape(RadiusIconBox))
+            .background(bg),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize.dp))
     }
 }
 
+/** 小圆点（状态指示） */
 @Composable
-fun PrimaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    Button(
-        onClick = onClick,
+fun Dot(color: Color, size: Int = 7, modifier: Modifier = Modifier) {
+    Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = ElectricBlue
-        )
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(color)
+    )
+}
+
+/** 关键词标签 chip（浅蓝底） */
+@Composable
+fun KeywordTag(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(RadiusTag),
+        color = Color(0xFFEFF6FF)
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium
+            modifier = modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF3B82F6),
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
         )
     }
 }
 
+/** 紧凑小按钮（设计稿 btn-sm / 操作按钮） */
 @Composable
-fun SettingsRow(
-    title: String,
-    subtitle: String = "",
-    trailingContent: @Composable () -> Unit = {},
-    onClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+fun SoftActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    textColor: Color = Color(0xFF3B82F6),
+    bg: Color = Color(0xFFEFF6FF)
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f))
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(7.dp),
+        color = bg
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+            icon?.let {
+                Icon(it, contentDescription = null, tint = textColor, modifier = Modifier.size(12.dp))
             }
-            trailingContent()
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = textColor,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -190,22 +179,16 @@ fun ConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(text = title)
-        },
-        text = {
-            Text(text = message)
-        },
+        title = { Text(text = title) },
+        text = { Text(text = message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text("确认", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消")
-            }
+            TextButton(onClick = onDismiss) { Text("取消") }
         },
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(RadiusCard)
     )
 }

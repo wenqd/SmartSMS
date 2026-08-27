@@ -88,6 +88,8 @@ class SmsMonitoringService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d("SmsMonitoringService", "onStartCommand: action=${intent?.action}, flags=$flags, startId=$startId")
 
+        startedTimestamp = System.currentTimeMillis()
+
         when (intent?.action) {
             Constants.ACTION_PROCESS_SMS -> {
                 val smsBody = intent.getStringExtra(Constants.EXTRA_SMS_BODY)
@@ -273,6 +275,10 @@ class SmsMonitoringService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        /** 本次会话的启动时间戳（监控台展示「已连续运行 X 小时 Y 分」） */
+        @Volatile
+        var startedTimestamp: Long = 0L
+
         /** 监控台用：查询本服务是否正在运行 */
         fun isRunning(context: Context): Boolean {
             val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
